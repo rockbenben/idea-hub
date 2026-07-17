@@ -1,0 +1,52 @@
+export const CATEGORIES = ['web', 'extension', 'desktop', 'script_cli', 'game', 'other'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const ITEM_STATUSES = ['pending', 'queued', 'in_progress', 'delivered', 'rejected'] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+export interface ItemRow {
+  id: number;
+  number: string | null;
+  request: string;
+  request_detail: string | null;
+  request_extra: string | null;
+  reference_url: string | null;
+  category: Category;
+  submitter: string | null;
+  contact: string | null;
+  ip_hash: string | null;
+  status: ItemStatus;
+  reject_reason: string | null;
+  priority: number;
+  rush_amount: number;
+  sponsor_name: string | null;
+  votes_count: number;
+  product_name: string | null;
+  product_name_en: string | null;
+  tagline: string | null;
+  tagline_en: string | null;
+  cover_url: string | null;
+  github_url: string | null;
+  demo_url: string | null;
+  featured: number;
+  delivered_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommentRow {
+  id: number;
+  item_id: number;
+  author_name: string | null;
+  content: string;
+  status: 'visible' | 'hidden';
+  voter_hash: string | null;
+  created_at: string;
+}
+
+/** Columns safe to expose on public routes (everything except contact/ip_hash). */
+export const PUBLIC_ITEM_COLS =
+  'id, number, request, request_detail, request_extra, reference_url, category, submitter, ' +
+  'status, reject_reason, priority, rush_amount, sponsor_name, votes_count, ' +
+  'product_name, product_name_en, tagline, tagline_en, cover_url, github_url, demo_url, ' +
+  'featured, delivered_at, created_at, updated_at';

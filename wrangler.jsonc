@@ -1,0 +1,24 @@
+{
+  "name": "365-idea-hub",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-07-01",
+  "assets": {
+    "directory": "./web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "365-idea-hub",
+      "database_id": "8573a2b9-3bd5-403f-af16-9f07913e42db"
+    }
+  ],
+  // Optional: cover-image archive. Bucket must have a public custom domain attached
+  // (see README "Cover archiving"). Remove this block entirely to disable the feature —
+  // fetch-og still works, it just returns the original remote image URL unarchived.
+  "r2_buckets": [
+    { "binding": "COVERS", "bucket_name": "img" }
+  ],
+  "observability": { "enabled": true }
+}

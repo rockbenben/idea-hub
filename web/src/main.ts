@@ -1,0 +1,81 @@
+import './styles.css';
+import { h } from './dom';
+import { t, getLang, setLang } from './i18n';
+import { currentRoute, navigate, type Route } from './router';
+
+const app = document.getElementById('app')!;
+
+export function showToast(msg: string, isError = false) {
+  document.querySelector('.toast')?.remove();
+  const toast = h('div', { class: 'toast' }, msg);
+  if (isError) toast.classList.add('error');
+  document.body.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => toast.remove(), 3000);
+}
+
+function nav(active: Route['view']): HTMLElement {
+  const link = (view: string, path: string, label: string) =>
+    h('span', { class: `nav-link${active === view ? ' active' : ''}`, onclick: () => navigate(path) }, label);
+  return h(
+    'nav',
+    { class: 'nav' },
+    h(
+      'span',
+      { class: 'nav-brand', onclick: () => navigate('/') },
+      h('span', { class: 'nav-brand-cn' }, t('nav.brand')),
+      h('span', { class: 'serial nav-brand-serial' }, 'IDEA HUB')
+    ),
+    h('div', { class: 'nav-links' },
+      link('gallery', '/', t('nav.projects')),
+      link('submit', '/submit', t('nav.submit'))
+    ),
+    h('button', { class: 'lang-switch', onclick: () => setLang(getLang() === 'zh' ? 'en' : 'zh') },
+      getLang() === 'zh' ? 'EN' : '中')
+  );
+}
+
+// Views are registered here as they are built (Tasks 6-8).
+type ViewRenderer = (root: HTMLElement, r: Route) => void;
+const views: Partial<Record<Route['view'], ViewRenderer>> = {};
+
+export function registerView(name: Route['view'], fn: ViewRenderer) {
+  views[name] = fn;
+}
+
+function footer(): HTMLElement {
+  return h(
+    'footer',
+    { class: 'footer' },
+    h('a', { href: 'https://github.com/rockbenben/365opensource', target: '_blank', rel: 'noopener' }, t('footer.plan')),
+    ' · ',
+    h('span', null, t('footer.wechat')),
+    ' · ',
+    h('a', { href: 'https://github.com/rockbenben', target: '_blank', rel: 'noopener' }, '@rockbenben'),
+    ' · ',
+    h('span', null, 'MIT')
+  );
+}
+
+export function render() {
+  const r = currentRoute();
+  app.replaceChildren(nav(r.view));
+  const root = h('div');
+  app.appendChild(root);
+  const fn = views[r.view];
+  if (fn) fn(root, r);
+  else root.appendChild(h('div', { class: 'loading' }, t('list.loading')));
+  app.appendChild(footer());
+}
+
+window.addEventListener('routechange', render);
+window.addEventListener('langchange', render);
+
+// Views are dynamically imported so they can safely import registerView/showToast
+// from this module despite the circular reference (Tasks 6-8 append to this list).
+Promise.all([
+  import('./views/submit'),
+  import('./views/detail'),
+  import('./views/gallery'),
+  import('./views/admin'),
+]).then(() => render());
