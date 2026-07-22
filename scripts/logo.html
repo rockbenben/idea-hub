@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  Source for the icon set: web/public/logo.png, apple-touch-icon.png, favicon.png.
+
+  Concept: 受理印 — the registrar's seal.
+  This site is not an app; it is a counter where requests are filed, granted a
+  serial number, and stamped. So the mark is the stamp itself: a square,
+  double-ruled impression reading 365 in the site's display face, pressed in
+  seal red with uneven ink and one hairline break in the frame where the stamp
+  lifted off the paper. It is the same device the UI already uses to mark a
+  ticket's state (.stamp in web/src/styles.css).
+
+  The impression is size-graded, because a stamp is not a vector:
+    full  512  transparent ground, full ink texture, double rule, -6deg
+    tile  180  opaque kraft ground for iOS (transparency composites to black)
+    small  64  paper ground, single rule, no texture, -4deg, tighter digits
+                so the mark survives being shown at 16px
+
+  Render: see scripts/render-brand.sh
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #EDE4D3;
+    --seal: #C43A2A;
+    --ink-faint: rgba(39, 50, 73, .18);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: transparent; }
+
+  /* Pinned to the origin, never centred: Chrome can lay out a wider viewport
+     than the requested --window-size, which would push a centred stage out of
+     the captured region. */
+  .stage { position: absolute; top: 0; left: 0; overflow: hidden; }
+  /* Kraft tile for the opaque variants — the site's own body surface */
+  .stage.on-paper {
+    background: var(--paper);
+    background-image: radial-gradient(rgba(39, 50, 73, .05) 1px, transparent 1px);
+  }
+  .stage svg { display: block; width: 100%; height: 100%; }
+
+  /* Sizes are set per variant by the script below */
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <svg id="art" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Ink: ragged edges from a displacement map, pinholes punched by a
+           second, finer turbulence. This is what stops it reading as a vector. -->
+      <filter id="ink" x="-12%" y="-12%" width="124%" height="124%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="7" result="warp"/>
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="3.4"
+                           xChannelSelector="R" yChannelSelector="G" result="ragged"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.62" numOctaves="3" seed="19" result="grain"/>
+        <feColorMatrix in="grain" type="matrix" result="holes"
+          values="0 0 0 0 0
+                  0 0 0 0 0
+                  0 0 0 0 0
+                  1.7 0 0 0 -0.98"/>
+        <feComposite in="ragged" in2="holes" operator="out"/>
+      </filter>
+    </defs>
+
+    <g id="seal" fill="var(--seal)">
+      <!-- Outer rule. The dash sums to the rounded rect's exact perimeter
+           (2*400 + 2*400 + 2*pi*10 = 1663) so the pattern yields exactly one
+           short gap, offset to the middle of the right edge: the spot where the
+           stamp lifted before the ink transferred. -->
+      <rect id="ruleOuter" x="46" y="46" width="420" height="420" rx="10"
+            fill="none" stroke="var(--seal)" stroke-width="17"
+            stroke-dasharray="1639 24" stroke-dashoffset="1034"/>
+      <!-- Inner hairline, the second rule of an office 方印 -->
+      <rect id="ruleInner" x="76" y="76" width="360" height="360" rx="4"
+            fill="none" stroke="var(--seal)" stroke-width="5"/>
+      <!-- ZCOOL ships a single weight, and at the mark's ink density that reads
+           too light next to the card's solid red band. Stroking the glyphs in
+           their own fill colour fattens them without a second font. -->
+      <text id="digits" x="256" y="256" text-anchor="middle" dominant-baseline="central"
+            font-family="'ZCOOL QingKe HuangYou', sans-serif" font-size="208"
+            letter-spacing="4" fill="var(--seal)"
+            stroke="var(--seal)" stroke-width="5">365</text>
+    </g>
+  </svg>
+</div>
+
+<script>
+  const VARIANTS = {
+    // size px | rotation | ink texture | paper ground | rule weights | digit size
+    // | gap in the outer rule | scale of the impression | dot-grid pitch on the ground
+    //
+    // `scale` buys clearance: iOS masks apple-touch-icon with a superellipse
+    // that would otherwise cut the frame's corners off, and the 64 needs slack
+    // so the rule does not touch the tile edge once it is shown at 16.
+    full:  { size: 512, rot: -6, ink: true,  paper: false, outer: 24, inner: 5, digits: 208, gap: true,  scale: 1,    grid: 0  },
+    tile:  { size: 180, rot: -6, ink: true,  paper: true,  outer: 24, inner: 5, digits: 208, gap: true,  scale: .84,  grid: 13 },
+    small: { size: 64,  rot: -4, ink: false, paper: true,  outer: 29, inner: 0, digits: 272, gap: false, scale: .88,  grid: 0  },
+  };
+
+  const v = VARIANTS[new URLSearchParams(location.search).get('v') || 'full'];
+  const stage = document.getElementById('stage');
+  const seal = document.getElementById('seal');
+  const outer = document.getElementById('ruleOuter');
+  const inner = document.getElementById('ruleInner');
+  const digits = document.getElementById('digits');
+
+  stage.style.width = stage.style.height = v.size + 'px';
+  stage.classList.toggle('on-paper', v.paper);
+  stage.style.backgroundSize = v.grid ? `${v.grid}px ${v.grid}px` : '0 0';
+
+  seal.setAttribute('transform',
+    `translate(256 256) rotate(${v.rot}) scale(${v.scale}) translate(-256 -256)`);
+  if (v.ink) seal.setAttribute('filter', 'url(#ink)');
+
+  outer.setAttribute('stroke-width', v.outer);
+  if (!v.gap) outer.removeAttribute('stroke-dasharray');
+  digits.setAttribute('font-size', v.digits);
+
+  // The small mark drops the inner hairline and pulls the frame in — at 16px a
+  // double rule collapses into a smudge, so it gets one confident rule instead.
+  if (!v.inner) {
+    inner.remove();
+    outer.setAttribute('x', 40); outer.setAttribute('y', 40);
+    outer.setAttribute('width', 432); outer.setAttribute('height', 432);
+    outer.setAttribute('rx', 14);
+    digits.setAttribute('letter-spacing', 0);
+  }
+</script>
+</body>
+</html>
