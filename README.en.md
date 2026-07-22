@@ -4,11 +4,11 @@
 
 # 365 Idea Hub
 
-[中文](./README.md) | English
+> A request board and a showcase wall in one: users ask for a tool, you build it, and the same card turns into the finished product
 
-> 365 Open Source Plan #028 · Request-collection and project-showcase site for the plan, replacing the original Feishu spreadsheet
+**English** · [简体中文](./README.md)
 
-**Request → Shipped in 24h → Open source**
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![365 Open Source Plan #028](https://img.shields.io/badge/365%20Open%20Source%20Plan-%23028-1f6feb)](https://github.com/rockbenben/365opensource)
 
 [Live site](https://365.aishort.top)
 
@@ -18,36 +18,60 @@
 
 ## What is this
 
-The request-collection and project-showcase site for the 365 Open Source Plan — replacing the original Feishu spreadsheet workflow.
+A self-hosted **request board + project showcase**, where both halves are the same row of data.
 
-- **Visitors** submit tool requests, upvote, comment, and browse every delivered project (live demo and source one click away)
-- **The maintainer** reviews, queues, marks delivery, fills in bilingual product info, and grabs covers — all from one admin console
-- **Transparent by default**: rejected requests stay publicly browsable together with the rejection reason, so future submitters know what won't fly
+Visitors submit "I wish someone would build X"; others upvote and comment. The maintainer reviews, queues, and builds it. On delivery, the product name, tagline, cover, source and demo links are filled into **that same record** — the request card becomes the product card in place, with the original request still on it. Who asked, and what problem they wanted solved, stays visible forever.
+
+Rejected requests aren't deleted either: they stay public along with the rejection reason, so future submitters can see what won't get picked up.
+
+This workflow used to be a Feishu spreadsheet for collection plus a separate page for showing off the results — two disconnected things. This project merges them into one site. It was built for the [365 Open Source Plan](https://github.com/rockbenben/365opensource), but nothing is hardcoded to it: any "take user requests → build → show the result" setup can fork it as is.
+
+## The life of a request
+
+A single `items` table carries the whole lifecycle in one row — no syncing between a "requests" table and a "projects" table:
+
+| Status | Who acts | What happens |
+| --- | --- | --- |
+| `pending` | Visitor submits | Awaiting review, **admin-only** — never appears in public listings |
+| `queued` | Maintainer accepts | Enters the queue; serial number `001`… assigned by hand in the console (`number` is unique table-wide) |
+| `in_progress` | Maintainer starts | Card gets the "in progress" stamp |
+| `delivered` | Maintainer ships | Product name / tagline / cover / GitHub / demo filled in; becomes a product card |
+| `rejected` | Maintainer, at any stage | Rejection reason shown publicly; by convention no serial number is given and `number` stays empty |
+
+Visitors get two more things: **votes** (cookie identity, no login) and **comments** (rate-limited, moderated). Anyone who wants to jump the queue can sponsor a rush — the card then carries a "sponsored" stamp with their name.
+
+## Pages
+
+| Path | What's there |
+| --- | --- |
+| `/` | The wall: stats bar, status/category filters, search; requests and shipped products side by side |
+| `/submit` | Request form (including the rush-sponsor path) |
+| `/item/:id` | Detail: original request, product info, votes, comments |
+| `/admin` | Console: edit every field, change status, moderate comments, fetch covers |
 
 ## Features
 
-- 🎫 **Job-ticket aesthetic** — kraft paper, rubber stamps, serial plates; stamps mark exception states only (in progress / queued / rejected / sponsored)
-- 🌐 **Bilingual** — fully localized UI (auto-detected, manually switchable; order `?lang=` > `localStorage` > browser language); product name/tagline stored per-language, the English UI prefers English content
-- 🗂 **Single-table item model** — one row carries the full lifecycle; the original request and the shipped product live side by side
-- 👍 **Lightweight engagement** — votes (cookie identity, no login) + comments (rate-limited, moderated), zero external dependencies
-- 🔔 **WeCom notifications** — optional webhook push on every new submission
-- 🛡 **Abuse protection** — honeypot field, per-IP rate limits, URL scheme allowlist, encoding validation; contact info is admin-only
+- 🎫 **Job-ticket aesthetic** — kraft paper, rubber stamps, serial plates; stamps mark exception states only (in progress / queued / rejected / sponsored), so delivered items stay clean
+- 🌐 **Bilingual** — fully localized UI (auto-detected, manually switchable; order `?lang=` > `localStorage` > browser language); product name and tagline are stored per-language, and the English UI prefers English content
+- 👍 **Login-free engagement** — votes identified by cookie, comments need only a nickname; no accounts, no third-party auth
+- 🖼 **One-click covers** — paste a project URL in the admin console to grab its OG image; attach an R2 bucket and covers are archived to your own storage instead of hotlinking
+- 🔔 **WeCom notifications** — optional webhook push on every new submission; the webhook URL lives in a Worker Secret, never in the database and never sent to the frontend
+- 🛡 **Abuse protection** — honeypot field, per-IP rate limits (5 requests / 10 comments per hour), http(s)-only links, encoding validation; contact details and IP hashes are excluded from every public endpoint
 
-## Tech stack
+## Stack
 
-Cloudflare Workers (a single Worker: [Hono](https://hono.dev) API + Workers Assets static hosting) · D1 (SQLite) · Vite + vanilla TypeScript (no frontend framework) · Vitest (workers pool, 81 tests)
+Deliberately small: **no frontend framework**, vanilla TypeScript with a hand-rolled router, roughly 2,500 lines of TS total.
 
-## Data model
+```
+Cloudflare Workers  ← runtime; serves both the API and the frontend assets
+├── Hono            ← routing (three files under worker/routes: public / engagement / admin)
+├── D1 (SQLite)     ← single items table + votes + comments
+└── R2 (optional)   ← cover-image archive
+Vite + TS           ← frontend build, output served directly by Workers Assets
+Vitest              ← tests via @cloudflare/vitest-pool-workers, against a real Worker runtime
+```
 
-One table, `items` — a ticket stays the same row from submission to delivery (or rejection):
-
-| Group | Fields | Notes |
-| --- | --- | --- |
-| Request (visitor-submitted) | `request` / `request_detail` / `request_extra` / `reference_url` / `category` / `submitter` / `contact` | `contact` is admin-only |
-| Process | `status` / `reject_reason` / `priority` / `rush_amount` / `sponsor_name` / `votes_count` / `number` | `number` is assigned when accepted or delivered; rejected items never get one |
-| Delivery (admin-filled) | `product_name(_en)` / `tagline(_en)` / `cover_url` / `github_url` / `demo_url` / `featured` / `delivered_at` | |
-
-State machine: `pending` (admin-only) → `queued` → `in_progress` → `delivered`, with `rejected` (public, with reason) reachable from any stage.
+No Node server, no database instance to run. It fits comfortably in Cloudflare's free tier.
 
 ## Categories
 
@@ -60,63 +84,15 @@ State machine: `pending` (admin-only) → `queued` → `in_progress` → `delive
 | `game` | 游戏 | Game |
 | `other` | 其他 | Other |
 
-## API overview
+## Self-hosting
 
-```
-GET  /api/items                 list (status/category/q/pagination; pending is never exposed)
-POST /api/items                 submit a request (honeypot + per-IP rate limit)
-GET  /api/items/:id             detail (with visible comments; rejected readable)
-POST /api/items/:id/vote        vote toggle (cookie identity)
-POST /api/items/:id/comments    post a comment
-GET  /api/stats                 stats
-/api/admin/*                    admin (Bearer ADMIN_TOKEN): full-field editing, comment moderation, OG cover fetching
-```
+The data model, API overview, local development and deployment are in **[SELF-HOSTING.en.md](SELF-HOSTING.en.md)**.
 
-## Local development
-
-```bash
-npm install
-npx wrangler d1 execute 365-idea-hub --local --file worker/schema.sql   # init local DB
-npx wrangler dev        # full stack (API + built frontend)
-npm run dev             # or: frontend only (Vite HMR)
-npm test                # 81 tests
-```
-
-## Deploy
-
-```bash
-# one-time: database, migration, secrets
-npx wrangler d1 execute 365-idea-hub --remote --file worker/schema.sql
-npx wrangler secret put ADMIN_TOKEN            # admin console token
-npx wrangler secret put WECHAT_WEBHOOK_URL     # optional WeCom notifications
-
-npm run deploy
-```
-
-### Cover archiving (optional)
-
-By default, the admin "fetch cover" action stores the remote image URL as-is. Attach an R2 bucket with a custom domain to download and archive covers into your own storage instead of hotlinking:
-
-```bash
-npx wrangler r2 bucket create <your-bucket>
-npx wrangler r2 bucket domain add <your-bucket> <your-domain>
-```
-
-Then set `bucket_name` under `r2_buckets` in `wrangler.jsonc` to your bucket, and `COVERS_PUBLIC_BASE` in `worker/routes/admin.ts` to your domain. Don't need this? Delete the `r2_buckets` block entirely — fetch-og still works, it just returns the original remote image URL unarchived.
-
-> Forking? Point `wrangler.jsonc` at your own D1 `database_id` and replace the sponsor QR codes in `web/src/views/submit.ts`.
-
-### CI/CD
-
-- `ci.yml`: build + tests on every push / PR
-- `deploy.yml`: auto-deploy on push to main (requires the `CLOUDFLARE_API_TOKEN` repo secret; schema/data migrations stay manual)
+Just want to submit an idea or browse the projects? Go to [365.aishort.top](https://365.aishort.top) — no need to read further.
 
 ## About the 365 Open Source Plan
 
-This project is the 28th in the [365 Open Source Plan](https://github.com/rockbenben/365opensource).
-
-One dev + AI, 300+ open source projects a year. [Submit your request →](https://365.aishort.top/submit)
+Project **#028** of the [365 Open Source Plan](https://github.com/rockbenben/365opensource) — one person + AI, 300+ open-source projects in a year: request → shipped in 24h → open source. [Submit your idea →](https://365.aishort.top/) · [Discord](https://discord.gg/PZTQfJ4GjX) · [Telegram](https://t.me/aishort_top)
 
 ---
-
 [@rockbenben](https://github.com/rockbenben) · WeChat channel 新效率 · [MIT](./LICENSE)
