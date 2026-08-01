@@ -140,7 +140,15 @@ admin.delete('/comments/:id', async (c) => {
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
-function extFromContentType(contentType: string): string {
+/**
+ * Extension for the archive key, or `null` to refuse the image.
+ *
+ * `image/svg+xml` is refused deliberately: an SVG can carry inline `<script>`, and archived
+ * covers are served from img.aishort.top — the same registrable domain as the site — so
+ * storing one turns a remote page's asset into stored XSS here. Archiving is best-effort and
+ * the caller falls back to the remote URL, so refusing costs nothing but the archive copy.
+ */
+function extFromContentType(contentType: string): string | null {
   switch (contentType.split(';')[0].trim().toLowerCase()) {
     case 'image/png':
       return 'png';
@@ -148,8 +156,12 @@ function extFromContentType(contentType: string): string {
       return 'jpg';
     case 'image/webp':
       return 'webp';
+    case 'image/avif':
+      return 'avif';
     case 'image/gif':
       return 'gif';
+    case 'image/svg+xml':
+      return null;
     default:
       return 'img';
   }
@@ -169,7 +181,8 @@ const COVERS_PREFIX = 'ideahub/covers/';
  * Best-effort archive of a remote cover image into the shared `img` R2 bucket, under the
  * same ideahub/covers/ prefix as the site's other covers — one bucket, one convention.
  * Returns the public URL on success, or null on ANY failure (timeout, non-2xx, wrong
- * content-type, too large, R2 error) — callers must fall back to the remote URL silently.
+ * content-type, refused type, too large, R2 error) — callers must fall back to the remote
+ * URL silently.
  */
 async function archiveCover(covers: R2Bucket, remoteUrl: string): Promise<string | null> {
   try {
@@ -184,9 +197,22 @@ async function archiveCover(covers: R2Bucket, remoteUrl: string): Promise<string
     const buf = await res.arrayBuffer();
     if (buf.byteLength === 0 || buf.byteLength > MAX_COVER_BYTES) return null;
 
-    const yyyymmdd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const key = `${COVERS_PREFIX}og-${yyyymmdd}-${crypto.randomUUID().slice(0, 8)}.${extFromContentType(contentType)}`;
-    await covers.put(key, buf, { httpMetadata: { contentType: contentType.split(';')[0].trim() } });
+    const type = contentType.split(';')[0].trim().toLowerCase();
+    const ext = extFromContentType(type);
+    if (!ext) return null;
+
+    // Content-addressed key: archiving the same image twice reuses one object, so re-running
+    // fetch-og on an item — or two items sharing a project homepage — stops growing the
+    // bucket, and the `immutable` below becomes literally true. The date is dropped from the
+    // key because it would defeat that; R2 keeps its own upload timestamp anyway.
+    const digest = await crypto.subtle.digest('SHA-256', buf);
+    const hash = Array.from(new Uint8Array(digest, 0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+    const key = `${COVERS_PREFIX}${hash}.${ext}`;
+
+    // Keys are content-addressed, so an object never changes — cache it for a year.
+    await covers.put(key, buf, {
+      httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' },
+    });
     return `${COVERS_PUBLIC_BASE}/${key}`;
   } catch {
     return null;
