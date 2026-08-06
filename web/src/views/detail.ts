@@ -3,13 +3,8 @@ import { t, getLang } from '../i18n';
 import { fetchItem, postComment, vote, displayTitle, displayDesc, type Comment, type Item } from '../api';
 import { navigate, type Route } from '../router';
 import { registerView, showToast } from '../main';
-import { fmtDate, ticketBand, coverWrap, stampOverlay, statusStamp, linkParts, stampClass } from './gallery';
-
-function fmtDateTime(s: string): string {
-  const d = new Date(s.replace(' ', 'T') + 'Z');
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+import { ticketBand, coverWrap, stampOverlay, statusStamp, linkParts, stampClass } from './gallery';
+import { fmtDate, fmtDateTime } from '../time';
 
 function commentEl(c: Comment): HTMLElement {
   return h(

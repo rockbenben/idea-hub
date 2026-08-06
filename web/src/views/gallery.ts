@@ -3,16 +3,13 @@ import { t } from '../i18n';
 import { fetchItems, fetchStats, vote, displayTitle, displayDesc, type Item } from '../api';
 import { navigate } from '../router';
 import { registerView, showToast } from '../main';
+import { fmtDate } from '../time';
 
 const CATS = ['web', 'extension', 'desktop', 'script_cli', 'game', 'other'];
 // '' = all (queued+in_progress+delivered), or a single literal status ('queued'|'in_progress'|'delivered'|'rejected').
 let activeStatus = '';
 let activeCat = '';
 let searchQuery = '';
-
-export function fmtDate(s: string): string {
-  return s.slice(0, 10);
-}
 
 interface Filters {
   cat: string;

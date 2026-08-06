@@ -2,6 +2,7 @@ import { h } from '../dom';
 import { t } from '../i18n';
 import { adminApi, type Item } from '../api';
 import { registerView, showToast } from '../main';
+import { fmtDate, fmtDateTime, ADMIN_TZ } from '../time';
 
 /** Item row shape returned by the admin items list (public Item fields + contact + ip_hash). */
 type AdminItem = Item & { contact: string | null; ip_hash: string | null };
@@ -27,11 +28,6 @@ function reportResult(r: ApiResult, successMsg: string): boolean {
 function isAuthError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg === 'unauthorized' || msg === 'HTTP 401';
-}
-
-/** Extracts the date portion of a 'YYYY-MM-DD HH:MM:SS' SQLite timestamp. */
-function datePart(s: string): string {
-  return s.split(' ')[0] ?? s;
 }
 
 /** Maps an item status to the status-dot modifier class (delivered/in_progress/pending, else default). */
@@ -295,7 +291,7 @@ function renderPanel(container: HTMLElement, token: string) {
         field(null, demoInput)),
       h('div', { class: 'field-row' },
         field(t('admin.f_delivered_at'), deliveredAtInput),
-        field(t('admin.f_created_at'), h('div', { class: 'field-readonly' }, item.created_at)),
+        field(t('admin.f_created_at'), h('div', { class: 'field-readonly' }, fmtDateTime(item.created_at, ADMIN_TZ))),
         h('label', { class: 'check-row' }, featuredInput, t('admin.featured'))),
 
       h('div', { class: 'admin-actions' }, saveBtn, cancelBtn));
@@ -344,8 +340,8 @@ function renderPanel(container: HTMLElement, token: string) {
         const numInput = h('input', { value: item.number ?? '', style: 'width:56px' }) as HTMLInputElement;
         const rushInput = h('input', { value: String(item.rush_amount), style: 'width:56px', type: 'number' }) as HTMLInputElement;
 
-        const metaParts = [`${t('meta.submitted')} ${datePart(item.created_at)}`];
-        if (item.delivered_at) metaParts.push(`${t('meta.delivered')} ${datePart(item.delivered_at)}`);
+        const metaParts = [`${t('meta.submitted')} ${fmtDate(item.created_at, ADMIN_TZ)}`];
+        if (item.delivered_at) metaParts.push(`${t('meta.delivered')} ${fmtDate(item.delivered_at, ADMIN_TZ)}`);
         metaParts.push(`▲${item.votes_count}`);
         if (item.contact) metaParts.push(`${t('admin.f_contact')}: ${item.contact}`);
 
