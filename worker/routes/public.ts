@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from '../index';
-import { CATEGORIES, PUBLIC_ITEM_COLS } from '../db';
+import { CATEGORIES, PUBLIC_ITEM_COLS, LIST_ITEM_COLS } from '../db';
 import { hashIp } from '../ip';
 
 const pub = new Hono<{ Bindings: Env }>();
@@ -38,16 +38,20 @@ pub.get('/items', async (c) => {
   }
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
-  const total = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM items ${whereSql}`)
-    .bind(...binds)
-    .first<{ n: number }>();
+  // COUNT(*) OVER () rides along on the page query — one D1 round trip instead of two.
+  // It only lands on returned rows, so an empty page reports total 0 (pagination past the
+  // end is the only case that differs, and nothing reads total there).
   const { results } = await c.env.DB.prepare(
-    `SELECT ${PUBLIC_ITEM_COLS} FROM items ${whereSql} ORDER BY ${sort} LIMIT ? OFFSET ?`
+    `SELECT ${LIST_ITEM_COLS}, COUNT(*) OVER () AS _total FROM items ${whereSql} ORDER BY ${sort} LIMIT ? OFFSET ?`
   )
     .bind(...binds, limit, (page - 1) * limit)
-    .all();
+    .all<Record<string, unknown> & { _total: number }>();
 
-  return c.json({ items: results, total: total?.n ?? 0, page, limit });
+  const total = results[0]?._total ?? 0;
+  const items = results.map(({ _total, ...row }) => row);
+
+  c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+  return c.json({ items, total, page, limit });
 });
 
 pub.post('/items', async (c) => {
@@ -151,6 +155,7 @@ pub.get('/stats', async (c) => {
        COUNT(*) FILTER (WHERE status = 'delivered') AS delivered
      FROM items`
   ).first<{ total: number; queued: number; in_progress: number; delivered: number }>();
+  c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
   return c.json({
     total: row?.total ?? 0,
     queued: row?.queued ?? 0,

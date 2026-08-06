@@ -1,0 +1,11 @@
+# Subset filenames are Google's content hashes and never change in place
+# (scripts/fetch-fonts.sh writes a new name when a subset is revised), so they
+# can be pinned. Everything else keeps the assets default of revalidate-always.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Vite hash-names everything under /assets/. Workers Assets infers this for its own
+# hash pattern, but the bundle now carries 400 kB of @font-face — too costly to leave
+# to inference, so pin it.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -50,3 +50,11 @@ export const PUBLIC_ITEM_COLS =
   'status, reject_reason, priority, rush_amount, sponsor_name, votes_count, ' +
   'product_name, product_name_en, tagline, tagline_en, cover_url, github_url, demo_url, ' +
   'featured, delivered_at, created_at, updated_at';
+
+/** Subset of PUBLIC_ITEM_COLS the gallery cards actually render. Omits the long-form and
+ *  detail-only fields (request_extra, reject_reason, reference_url, submitter, sponsor_name,
+ *  updated_at) so a 20-item page stays small; /items/:id still returns everything. */
+export const LIST_ITEM_COLS =
+  'id, number, request, request_detail, category, status, priority, rush_amount, votes_count, ' +
+  'product_name, product_name_en, tagline, tagline_en, cover_url, github_url, demo_url, ' +
+  'featured, delivered_at, created_at';

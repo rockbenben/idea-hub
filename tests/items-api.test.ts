@@ -35,6 +35,17 @@ describe('GET /api/items', () => {
     expect(data.items[0].ip_hash).toBeUndefined();
   });
 
+  it('trims the list payload to what gallery cards render, and leaks no _total column', async () => {
+    await seedItem({ request: 'A', request_detail: 'D', submitter: 'me', reject_reason: 'x' });
+    const item = (await (await api('/api/items')).json<any>()).items[0];
+    // Kept: card content + client-side search fields.
+    for (const k of ['id', 'request', 'request_detail', 'category', 'status', 'votes_count', 'created_at'])
+      expect(item).toHaveProperty(k);
+    // Dropped: detail-only / long-form fields, still served by /api/items/:id.
+    for (const k of ['request_extra', 'reject_reason', 'reference_url', 'submitter', 'sponsor_name', 'updated_at', '_total'])
+      expect(item[k]).toBeUndefined();
+  });
+
   it('filters by category and searches q against request/request_detail', async () => {
     await seedItem({ request: 'PDF tool', category: 'desktop' });
     await seedItem({ request: 'Chrome helper', category: 'extension' });

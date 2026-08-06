@@ -1,3 +1,4 @@
+import './fonts.css';
 import './styles.css';
 import { h } from './dom';
 import { t, getLang, setLang } from './i18n';
@@ -57,25 +58,36 @@ function footer(): HTMLElement {
   );
 }
 
+// Views are dynamically imported so they can safely import registerView/showToast from this
+// module despite the circular reference — and so a visitor only pays for the route they opened.
+const loaders: Record<Route['view'], () => Promise<unknown>> = {
+  gallery: () => import('./views/gallery'),
+  submit: () => import('./views/submit'),
+  detail: () => import('./views/detail'),
+  admin: () => import('./views/admin'),
+};
+const requested = new Set<Route['view']>();
+
 export function render() {
   const r = currentRoute();
   app.replaceChildren(nav(r.view));
   const root = h('div');
   app.appendChild(root);
   const fn = views[r.view];
-  if (fn) fn(root, r);
-  else root.appendChild(h('div', { class: 'loading' }, t('list.loading')));
+  if (fn) {
+    fn(root, r);
+  } else {
+    root.appendChild(h('div', { class: 'loading' }, t('list.loading')));
+    // Guarded so a chunk that loads but fails to register leaves the spinner up rather than looping.
+    if (!requested.has(r.view)) {
+      requested.add(r.view);
+      loaders[r.view]().then(render);
+    }
+  }
   app.appendChild(footer());
 }
 
 window.addEventListener('routechange', render);
 window.addEventListener('langchange', render);
 
-// Views are dynamically imported so they can safely import registerView/showToast
-// from this module despite the circular reference (Tasks 6-8 append to this list).
-Promise.all([
-  import('./views/submit'),
-  import('./views/detail'),
-  import('./views/gallery'),
-  import('./views/admin'),
-]).then(() => render());
+render();
