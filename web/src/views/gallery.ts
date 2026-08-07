@@ -1,6 +1,6 @@
 import { h } from '../dom';
 import { t } from '../i18n';
-import { fetchItems, fetchStats, vote, displayTitle, displayDesc, type Item } from '../api';
+import { fetchItems, fetchStats, vote, displayTitle, displayDesc, compareItems, type Item } from '../api';
 import { navigate } from '../router';
 import { registerView, showToast } from '../main';
 import { fmtDate } from '../time';
@@ -339,25 +339,6 @@ registerView('gallery', (root) => {
       ...CATS.map((c) => catChip(c, t(`cat.${c}`), byCat[c] ?? 0)),
       searchInput
     );
-  }
-
-  /** Fixed comparator: status rank first (in_progress=0, queued=1, delivered=2), then by number/id descending. */
-  function compareItems(a: Item, b: Item): number {
-    const statusRank = (status: string) => {
-      if (status === 'in_progress') return 0;
-      if (status === 'queued') return 1;
-      return 2; // delivered or other
-    };
-    const rankA = statusRank(a.status);
-    const rankB = statusRank(b.status);
-    if (rankA !== rankB) return rankA - rankB;
-
-    // Within same rank: by number (descending) when present, else id (descending)
-    const numA = a.number ? parseInt(String(a.number), 10) : -Infinity;
-    const numB = b.number ? parseInt(String(b.number), 10) : -Infinity;
-    const sortKeyA = Math.max(numA, -parseInt(String(a.id), 10)); // prefer number, fall back to negative id for desc order
-    const sortKeyB = Math.max(numB, -parseInt(String(b.id), 10));
-    return sortKeyB - sortKeyA; // descending
   }
 
   function renderList() {

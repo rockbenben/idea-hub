@@ -51,6 +51,22 @@ export function displayDesc(i: Item): string {
   return i.request_detail || '';
 }
 
+/** Gallery order: status rank (in_progress, queued, rest), then numbered items by number desc, unnumbered by id desc. */
+export function compareItems(a: Item, b: Item): number {
+  const statusRank = (status: string) => {
+    if (status === 'in_progress') return 0;
+    if (status === 'queued') return 1;
+    return 2; // delivered / rejected / other
+  };
+  const rank = statusRank(a.status) - statusRank(b.status);
+  if (rank !== 0) return rank;
+
+  // number is only granted on 接单/交付 — queued and rejected items fall through to id (newest first).
+  const numA = a.number ? parseInt(a.number, 10) : 0;
+  const numB = b.number ? parseInt(b.number, 10) : 0;
+  return numB - numA || b.id - a.id;
+}
+
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok && res.status !== 400 && res.status !== 429) throw new Error(`HTTP ${res.status}`);
   return res.json() as Promise<T>;
