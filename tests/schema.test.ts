@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { setupDb } from './helpers';
+import { CATEGORIES } from '../worker/db';
 
 declare global {
   namespace Cloudflare {
@@ -23,9 +24,17 @@ describe('schema', () => {
     expect(results.map((r: any) => r.name)).toEqual(['comments', 'items', 'votes']);
   });
 
+  it('accepts every category in CATEGORIES (code allowlist must match the DB CHECK)', async () => {
+    for (const cat of CATEGORIES) {
+      await expect(
+        env.DB.prepare('INSERT INTO items (request, category) VALUES (?, ?)').bind(`r-${cat}`, cat).run()
+      ).resolves.toBeTruthy();
+    }
+  });
+
   it('rejects invalid category', async () => {
     await expect(
-      env.DB.prepare("INSERT INTO items (request, category) VALUES ('r','mobile')").run()
+      env.DB.prepare("INSERT INTO items (request, category) VALUES ('r','ios')").run()
     ).rejects.toThrow();
   });
 

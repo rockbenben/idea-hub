@@ -4,7 +4,7 @@ import { submitItem } from '../api';
 import { navigate } from '../router';
 import { registerView, showToast } from '../main';
 
-const CATS = ['web', 'extension', 'desktop', 'script_cli', 'game', 'other'];
+const CATS = ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other'];
 
 registerView('submit', (root) => {
   const field = (label: string, input: HTMLElement) => h('div', { class: 'field' }, h('label', null, label), input);

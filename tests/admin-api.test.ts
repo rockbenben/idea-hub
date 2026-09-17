@@ -158,7 +158,7 @@ describe('admin items', () => {
     const res = await api(`/api/admin/items/${id}`, {
       method: 'PATCH',
       headers: JSON_AUTH,
-      body: JSON.stringify({ category: 'mobile' }),
+      body: JSON.stringify({ category: 'ios' }),
     });
     expect(res.status).toBe(400);
   });

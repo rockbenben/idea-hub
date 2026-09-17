@@ -8,7 +8,7 @@ import { fmtDate, fmtDateTime, ADMIN_TZ } from '../time';
 type AdminItem = Item & { contact: string | null; ip_hash: string | null };
 
 const STATUSES = ['pending', 'queued', 'in_progress', 'delivered', 'rejected'];
-const CATS = ['web', 'extension', 'desktop', 'script_cli', 'game', 'other'];
+const CATS = ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other'];
 
 /** Selected items-tab status chip ('' = all). Module-level so it survives tab switches within the session. */
 let itemStatusFilter = '';

@@ -1,4 +1,4 @@
-export const CATEGORIES = ['web', 'extension', 'desktop', 'script_cli', 'game', 'other'] as const;
+export const CATEGORIES = ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const ITEM_STATUSES = ['pending', 'queued', 'in_progress', 'delivered', 'rejected'] as const;

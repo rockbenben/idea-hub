@@ -135,7 +135,7 @@ describe('POST /api/items', () => {
     const res = await api('/api/items', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ request: 'T', category: 'mobile' }),
+      body: JSON.stringify({ request: 'T', category: 'ios' }),
     });
     expect(res.status).toBe(400);
   });

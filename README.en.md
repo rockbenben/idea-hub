@@ -80,6 +80,7 @@ No Node server, no database instance to run. It fits comfortably in Cloudflare's
 | `web` | 网页工具 | Web |
 | `extension` | 浏览器扩展 | Extension |
 | `desktop` | 桌面应用 | Desktop |
+| `mobile` | 移动端 | Mobile |
 | `script_cli` | 脚本/命令行 | Script & CLI |
 | `game` | 游戏 | Game |
 | `other` | 其他 | Other |

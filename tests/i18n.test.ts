@@ -8,8 +8,8 @@ describe('i18n dictionaries', () => {
     expect(en).toEqual(zh);
   });
 
-  it('covers all 6 categories and the 5-status machine', () => {
-    for (const k of ['web', 'extension', 'desktop', 'script_cli', 'game', 'other']) {
+  it('covers all 7 categories and the 5-status machine', () => {
+    for (const k of ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other']) {
       expect(MESSAGES.zh[`cat.${k}`]).toBeTruthy();
       expect(MESSAGES.en[`cat.${k}`]).toBeTruthy();
     }

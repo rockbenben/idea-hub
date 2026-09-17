@@ -13,7 +13,7 @@ CREATE TABLE items (
   request_extra TEXT,                    -- 补充说明
   reference_url TEXT,
   category TEXT NOT NULL DEFAULT 'other'
-    CHECK (category IN ('web','extension','desktop','script_cli','game','other')),
+    CHECK (category IN ('web','extension','desktop','mobile','script_cli','game','other')),
   submitter TEXT,
   contact TEXT,                          -- 仅后台可见
   ip_hash TEXT,

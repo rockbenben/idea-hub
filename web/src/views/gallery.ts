@@ -5,7 +5,7 @@ import { navigate } from '../router';
 import { registerView, showToast } from '../main';
 import { fmtDate } from '../time';
 
-const CATS = ['web', 'extension', 'desktop', 'script_cli', 'game', 'other'];
+const CATS = ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other'];
 // '' = all (queued+in_progress+delivered), or a single literal status ('queued'|'in_progress'|'delivered'|'rejected').
 let activeStatus = '';
 let activeCat = '';
