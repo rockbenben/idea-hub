@@ -4,3 +4,5 @@ web/dist/
 .wrangler/
 .dev.vars
 scripts/migrate-feishu.sql
+scripts/deliver-*.sql
+.gstack/
