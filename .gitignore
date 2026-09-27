@@ -6,3 +6,5 @@ web/dist/
 scripts/migrate-feishu.sql
 scripts/deliver-*.sql
 .gstack/
+.qoder*
+scripts/update-stars.sql
