@@ -126,6 +126,7 @@ a:hover { text-decoration: underline; }
 }
 .search-input:focus { outline: none; border-bottom-color: var(--ink); }
 .chip-count { font-size: 11px; color: var(--ink-soft); margin-left: 4px; }
+.chip.active .chip-count { color: var(--paper); }
 .results-count { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); margin: -8px 0 12px; }
 
 /* Detail page vote button (ticket-actions) */
@@ -252,7 +253,7 @@ a:hover { text-decoration: underline; }
 .reg-field { display: flex; flex-direction: column; gap: 4px; }
 .reg-label { font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); letter-spacing: 1px; }
 .reg-value { font-size: 14px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; }
-.reg-value-request { font-weight: 500; }
+.reg-value-request { font-weight: 400; }
 .reg-value-detail { color: var(--ink-soft); margin-top: 4px; }
 .ticket-records {
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -335,8 +336,10 @@ a:hover { text-decoration: underline; }
   color: #fff; font-size: 11px; letter-spacing: 1px;
 }
 .card-band-cat {
-  font-family: var(--font-mono); font-size: 10px; letter-spacing: .5px; color: rgba(255, 255, 255, .75);
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: .5px; color: #fff;
 }
+/* 黄底上白字对比度只有 2.7:1 — 赞助带改用墨色文字 */
+.card-band.rush .serial, .card-band.rush .card-band-cat { color: var(--ink); }
 
 .card-cover-wrap { position: relative; }
 .card-head {

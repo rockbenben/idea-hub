@@ -23,7 +23,9 @@ OUT="$ROOT/web/public/fonts"
 CSS="$ROOT/web/src/fonts.css"
 
 # Keep in sync with --font-display / --font-sans / --font-mono in web/src/styles.css.
-FAMILIES="family=ZCOOL+QingKe+HuangYou&family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;700"
+# Noto 500 is intentionally absent: the one 500-weight rule was flattened to 400, and
+# each extra weight re-declares ~100 CJK subsets (~120 KB of unicode-range CSS).
+FAMILIES="family=ZCOOL+QingKe+HuangYou&family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;700"
 # Google serves the ttf-era stylesheet to unrecognised clients; this UA gets woff2.
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -36,9 +38,27 @@ curl -fsS -A "$UA" --max-time 60 -o "$TMP/google.css" \
 
 python - "$TMP" "$OUT" "$CSS" <<'PY'
 import os, re, sys
+from pathlib import Path
 
 tmp, out, css_path = sys.argv[1], sys.argv[2], sys.argv[3]
 css = open(f"{tmp}/google.css", encoding="utf-8").read()
+
+# Script subsets Google bundles but this site never renders: mono labels are
+# ASCII-only, and body Latin rides the latin subset. Commented blocks only —
+# the numbered CJK slices have no comment and are always kept.
+DROP = {
+    "IBM Plex Mono": {"cyrillic", "cyrillic-ext", "greek", "vietnamese", "latin-ext"},
+    "Noto Sans SC": {"cyrillic", "cyrillic-ext", "greek", "vietnamese", "latin-ext"},
+}
+FACE = re.compile(r"(?:/\* [a-z-]+ \*/\n)?@font-face \{[^}]+\}\n")
+
+def keep(m):
+    block = m.group(0)
+    subset = re.match(r"/\* ([a-z-]+) \*/", block)
+    fam = re.search(r"font-family: '([^']+)'", block).group(1)
+    return "" if subset and subset.group(1) in DROP.get(fam, set()) else block
+
+css = FACE.sub(keep, css)
 
 # https://fonts.gstatic.com/s/<family>/<version>/<name>.woff2 -> <family>/<name>.woff2
 # The <name> is already a content hash on Google's side, so the local copy can be
@@ -60,6 +80,22 @@ header = (
     "   Rerun `npm run fonts` after changing FAMILIES there. */\n"
 )
 open(css_path, "w", encoding="utf-8", newline="\n").write(header + css)
+
+# Prune files a previous FAMILIES/DROP config downloaded but the new CSS no
+# longer references, so stale subsets don't ride along into dist/ forever.
+referenced = {
+    (fam, name) for fam, name in re.findall(r"/fonts/([^/]+)/([^)\s]+)\.woff2", css)
+}
+pruned = 0
+for p in sorted(Path(out).rglob("*.woff2")):
+    if (p.parent.name, p.stem) not in referenced:
+        p.unlink()
+        pruned += 1
+for d in sorted(Path(out).rglob("*"), reverse=True):
+    if d.is_dir() and not any(d.iterdir()):
+        d.rmdir()
+if pruned:
+    print(f"pruned {pruned} unreferenced woff2 file(s)")
 
 pending = 0
 with open(f"{tmp}/curl.cfg", "w", encoding="utf-8") as cfg:

@@ -71,7 +71,7 @@ const requested = new Set<Route['view']>();
 export function render() {
   const r = currentRoute();
   app.replaceChildren(nav(r.view));
-  const root = h('div');
+  const root = h('main');
   app.appendChild(root);
   const fn = views[r.view];
   if (fn) {
