@@ -1,5 +1,5 @@
 import { h } from '../dom';
-import { t } from '../i18n';
+import { t, getLang } from '../i18n';
 import { fetchItems, fetchStats, vote, displayTitle, displayDesc, compareItems, type Item } from '../api';
 import { navigate } from '../router';
 import { registerView, showToast } from '../main';
@@ -188,6 +188,35 @@ function itemCard(item: Item): HTMLElement {
   );
 }
 
+// Same shortlist as web-tools-by-ai's "other tools" nav, minus the 365 hub entry
+// (that's this site). LearnData has no English UI, so it's zh-only.
+const RECOMMENDED: { key: string; url: (lang: 'zh' | 'en') => string; zhOnly?: boolean }[] = [
+  { key: 'aishort', url: (l) => (l === 'zh' ? 'https://www.aishort.top/' : 'https://www.aishort.top/en') },
+  { key: 'legendtalk', url: (l) => `https://talk.newzone.top/${l}` },
+  { key: 'imgprompt', url: (l) => `https://prompt.newzone.top/${l}` },
+  { key: 'learndata', url: () => 'https://newzone.top/', zhOnly: true },
+];
+
+function productsSection(): HTMLElement {
+  const lang = getLang();
+  const cards = RECOMMENDED
+    .filter((p) => !p.zhOnly || lang === 'zh')
+    .map((p) =>
+      h(
+        'a',
+        { class: 'rec-card', href: p.url(lang), target: '_blank', rel: 'noopener' },
+        h('div', { class: 'rec-name' }, t(`rec.${p.key}.name`)),
+        h('div', { class: 'rec-desc' }, t(`rec.${p.key}.desc`))
+      )
+    );
+  return h(
+    'section',
+    { class: 'products' },
+    h('h2', { class: 'products-title' }, t('rec.title')),
+    h('div', { class: 'products-grid' }, ...cards)
+  );
+}
+
 registerView('gallery', (root) => {
   const heroStat = (key: 'total' | 'queued' | 'in_progress' | 'delivered') =>
     h(
@@ -367,7 +396,8 @@ registerView('gallery', (root) => {
   root.appendChild(
     h('div', { class: 'showcase' },
       hero,
-      statusChips, chips, resultsLine, loading, grid)
+      statusChips, chips, resultsLine, loading, grid,
+      productsSection())
   );
   selectStatus(activeStatus);
 

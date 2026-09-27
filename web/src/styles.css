@@ -294,6 +294,21 @@ a:hover { text-decoration: underline; }
 }
 @media (max-width: 360px) { .project-grid { grid-template-columns: 1fr; } }
 
+/* My products — a small ticket-card rail under the project wall */
+.products { margin-top: 56px; padding-top: 24px; border-top: 2px dashed var(--ink-faint); }
+.products-title { font-family: var(--font-display); font-size: 24px; font-weight: 400; color: var(--ink); }
+.products-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 18px; }
+@media (max-width: 360px) { .products-grid { grid-template-columns: 1fr; } }
+.rec-card {
+  display: block; background: var(--ticket); border: 1px solid var(--ink-faint);
+  border-radius: var(--radius); padding: 16px 18px; color: var(--ink); text-decoration: none;
+  box-shadow: 0 1px 0 rgba(39, 50, 73, .10); transition: transform .15s, box-shadow .15s;
+}
+.rec-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(39, 50, 73, .14); text-decoration: none; }
+.rec-name { font-family: var(--font-display); font-size: 18px; color: var(--ink); }
+.rec-name::after { content: ' ↗'; font-size: 13px; color: var(--ink-soft); }
+.rec-desc { margin-top: 6px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+
 .project-card {
   position: relative; display: flex; flex-direction: column;
   background: var(--ticket); border: 1px solid var(--ink-faint);
