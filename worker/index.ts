@@ -15,7 +15,13 @@ export type Env = {
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.get('/api/health', (c) => c.json({ ok: true }));
+// no-store, not merely headerless: Workers Cache stores a 200 GET that carries no
+// Cache-Control under Cloudflare's own (much longer) default TTL, so a probe that
+// skips this line keeps answering from the edge.
+app.get('/api/health', (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true });
+});
 
 app.route('/api/admin', admin);
 app.route('/api', pub);

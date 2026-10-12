@@ -143,6 +143,8 @@ pub.get('/items/:id', async (c) => {
   )
     .bind(id)
     .all();
+
+  c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
   return c.json({ item, comments });
 });
 

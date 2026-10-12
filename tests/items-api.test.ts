@@ -291,3 +291,23 @@ describe('GET /api/items/:id and /api/stats', () => {
     expect(s).toEqual({ total: 3, queued: 1, in_progress: 1, delivered: 1 });
   });
 });
+
+// Workers Cache stores any cacheable GET unless a route says otherwise, so each
+// public read has to name its own policy — a headerless route silently gets
+// Cloudflare's default TTL, which is how an edit stayed stale on the edge.
+describe('edge cache policy', () => {
+  beforeEach(setupDb);
+
+  const PUBLIC_READ = 'public, max-age=30, stale-while-revalidate=300';
+
+  it('serves every public read under the same short cache policy', async () => {
+    const id = await seedItem({ status: 'delivered' });
+    for (const path of ['/api/items', `/api/items/${id}`, '/api/stats']) {
+      expect((await api(path)).headers.get('Cache-Control'), path).toBe(PUBLIC_READ);
+    }
+  });
+
+  it('marks health no-store so a probe never answers from the edge', async () => {
+    expect((await api('/api/health')).headers.get('Cache-Control')).toBe('no-store');
+  });
+});
