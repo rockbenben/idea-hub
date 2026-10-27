@@ -72,6 +72,7 @@ a:hover { text-decoration: underline; }
   border-bottom: 2px solid var(--ink);
 }
 .nav-brand { display: flex; align-items: baseline; gap: 10px; cursor: pointer; flex-wrap: wrap; }
+.nav-brand:hover { text-decoration: none; }
 .nav-brand-cn { font-family: var(--font-display); font-size: 20px; color: var(--ink); }
 .nav-brand-serial { font-size: 10px; letter-spacing: 1.5px; }
 .nav-links { display: flex; flex-wrap: wrap; gap: 18px; flex: 1; }
@@ -87,6 +88,16 @@ a:hover { text-decoration: underline; }
   background: var(--ticket); cursor: pointer;
 }
 .lang-switch:hover { color: var(--ink); border-color: var(--ink); }
+
+@media (max-width: 700px) {
+  /* Put the links on their own row instead of squeezing them into a two-line column
+     beside the brand; keep every nav target finger-sized. */
+  .nav { flex-wrap: wrap; gap: 10px 16px; }
+  .nav-links { order: 3; flex-basis: 100%; gap: 16px; }
+  .nav-brand { align-items: center; min-height: 44px; }
+  .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .lang-switch { margin-left: auto; min-width: 44px; min-height: 44px; }
+}
 
 /* Hero */
 .hero { max-width: 1080px; margin: 0 auto; padding: 40px 20px 28px; display: flex; flex-direction: column; gap: 24px; }
@@ -154,6 +165,10 @@ a:hover { text-decoration: underline; }
 }
 /* Detail page's comment form: same width as the ticket card above it, not the 560px submit-page cap. */
 .form.ticket-form.detail-form { max-width: none; margin: 20px 0 0; }
+.success-panel { gap: 10px; }
+.success-title { margin: 0; font-family: var(--font-display); font-size: 24px; color: var(--ink); font-weight: 400; }
+.success-body, .success-request { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
+.success-request { color: var(--ink); overflow-wrap: anywhere; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .form label {
   font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft);
@@ -472,6 +487,22 @@ a:hover { text-decoration: underline; }
   font-family: var(--font-mono); font-size: 13px;
 }
 .empty { border: 1px dashed var(--ink-faint); border-radius: var(--radius); background: var(--ticket); margin: 12px 0; }
+
+@media (max-width: 700px) {
+  /* Icon-only card actions and filter chips were 18–27px tall on phones. */
+  .chip, .search-input { min-height: 44px; }
+  .chip { display: inline-flex; align-items: center; }
+  .feedback-btn, .comment-link {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px;
+  }
+  .link-demo, .link-src { display: inline-flex; align-items: center; min-height: 44px; }
+  .btn-ghost,
+  .form input:not([type='radio']):not([type='checkbox']),
+  .form select { min-height: 44px; }
+  .radio-row { min-height: 44px; align-items: center; }
+  .radio-row input { margin-top: 0; }
+}
 
 /* Footer */
 .footer {

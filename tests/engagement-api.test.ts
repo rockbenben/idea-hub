@@ -79,6 +79,32 @@ describe('POST /api/items/:id/vote', () => {
   });
 });
 
+describe('GET /api/votes', () => {
+  beforeEach(setupDb);
+
+  it('returns only the current cookie’s votes and is never cached', async () => {
+    const id = await seedItem();
+    const vote = await api(`/api/items/${id}/vote`, { method: 'POST' });
+    const cookie = cookieOf(vote);
+
+    const mine = await api('/api/votes', { headers: { cookie } });
+    expect(mine.headers.get('cache-control')).toContain('no-store');
+    expect((await mine.json<any>()).votes).toEqual([{ id, count: 1 }]);
+
+    const anonymous = await api('/api/votes');
+    expect((await anonymous.json<any>()).votes).toEqual([]);
+  });
+
+  it('drops the item again after the same voter un-votes', async () => {
+    const id = await seedItem();
+    const first = await api(`/api/items/${id}/vote`, { method: 'POST' });
+    const cookie = cookieOf(first);
+    await api(`/api/items/${id}/vote`, { method: 'POST', headers: { cookie } });
+    const after = await api('/api/votes', { headers: { cookie } });
+    expect((await after.json<any>()).votes).toEqual([]);
+  });
+});
+
 describe('POST /api/items/:id/comments', () => {
   beforeEach(setupDb);
 

@@ -33,8 +33,10 @@ pub.get('/items', async (c) => {
     binds.push(category);
   }
   if (q) {
-    where.push('(request LIKE ? OR request_detail LIKE ? OR product_name LIKE ? OR product_name_en LIKE ?)');
-    binds.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+    where.push(
+      '(request LIKE ? OR request_detail LIKE ? OR product_name LIKE ? OR product_name_en LIKE ? OR tagline LIKE ? OR tagline_en LIKE ?)'
+    );
+    binds.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
   }
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
@@ -144,7 +146,9 @@ pub.get('/items/:id', async (c) => {
     .bind(id)
     .all();
 
-  c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+  // Detail carries comments and vote counts; a refresh right after interacting must not replay
+  // the pre-interaction copy. The list/stats stay cacheable; per-visitor votes use /api/votes.
+  c.header('Cache-Control', 'no-store');
   return c.json({ item, comments });
 });
 

@@ -22,6 +22,7 @@ POST /api/items                 提交需求(蜜罐 + 同 IP 限速)
 GET  /api/items/:id             详情(含可见评论;rejected 可读)
 POST /api/items/:id/vote        点赞开关(cookie 身份)
 POST /api/items/:id/comments    发表评论
+GET  /api/votes                 当前访客已赞项目与最新赞数(no-store)
 GET  /api/stats                 统计
 /api/admin/*                    管理(Bearer ADMIN_TOKEN):全字段编辑、评论管理、抓取 OG 封面
 ```
@@ -33,7 +34,7 @@ npm install
 npx wrangler d1 execute 365-idea-hub --local --file worker/schema.sql   # 初始化本地库
 npx wrangler dev        # 全栈(API + 前端构建产物)
 npm run dev             # 或:仅前端(Vite 热更新)
-npm test                # 81 项测试
+npm test                # 94 项测试
 ```
 
 ## 部署

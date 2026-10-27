@@ -5,6 +5,30 @@ import { navigate } from '../router';
 import { registerView, showToast } from '../main';
 
 const CATS = ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other'];
+const DRAFT_KEY = 'idea-hub-submit-draft';
+
+function readDraft(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDraft(form: HTMLFormElement): void {
+  const data = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+  delete data.website;
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function clearDraft(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {}
+}
 
 registerView('submit', (root) => {
   const field = (label: string, input: HTMLElement) => h('div', { class: 'field' }, h('label', null, label), input);
@@ -30,13 +54,13 @@ registerView('submit', (root) => {
     value: 'no',
     checked: 'true',
     onchange: () => { sponsorBlock.style.display = 'none'; },
-  });
+  }) as HTMLInputElement;
   const sponsorRadioYes = h('input', {
     type: 'radio',
     name: 'sponsor',
     value: 'yes',
     onchange: () => { sponsorBlock.style.display = ''; },
-  });
+  }) as HTMLInputElement;
 
   const sponsorChoice = h(
     'div',
@@ -109,14 +133,25 @@ registerView('submit', (root) => {
         for (const k of Object.keys(data)) if (!data[k]) delete data[k];
         try {
           const r = await submitItem(data);
+          // The visitor may have navigated away (or switched language) while the request was in
+          // flight; do not clear or replace a newer form's draft with this older response.
+          if (!form.isConnected) return;
           if (r.success) {
-            showToast(t('form.success'));
-            navigate('/');
+            clearDraft();
+            const panel = h(
+              'div',
+              { class: 'form ticket-form success-panel' },
+              h('h2', { class: 'success-title' }, t('form.received_title')),
+              h('p', { class: 'success-body' }, t('form.received_body')),
+              h('p', { class: 'success-request' }, `${t('form.received_request')}${data.request}`),
+              h('button', { class: 'btn', onclick: () => navigate('/') }, t('form.back_wall'))
+            );
+            form.replaceWith(panel);
           } else {
-            showToast(r.error || t('form.error'), true);
+            showToast(r.error === 'rate limited' ? t('form.rate_limited') : r.error || t('form.error'), true);
           }
         } catch {
-          showToast(t('form.network_error'), true);
+          if (form.isConnected) showToast(t('form.network_error'), true);
         } finally {
           btn.disabled = false;
           btn.textContent = submitLabel();
@@ -144,7 +179,22 @@ registerView('submit', (root) => {
     // Honeypot — hidden from humans, bots fill it
     h('div', { class: 'hp', 'aria-hidden': 'true' }, h('input', { name: 'website', tabindex: '-1', autocomplete: 'off' })),
     h('button', { class: 'btn', type: 'submit' }, submitLabel())
-  );
+  ) as HTMLFormElement;
+
+  // A half-written request should survive an accidental nav tap or a refresh.
+  const draft = readDraft();
+  for (const el of Array.from(form.elements)) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) continue;
+    if (!el.name || el.name === 'website' || draft[el.name] === undefined) continue;
+    if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) {
+      el.checked = el.value === draft[el.name];
+    } else {
+      el.value = draft[el.name];
+    }
+  }
+  sponsorBlock.style.display = sponsorRadioYes.checked ? '' : 'none';
+  form.addEventListener('input', () => saveDraft(form));
+  form.addEventListener('change', () => saveDraft(form));
 
   root.appendChild(
     h(

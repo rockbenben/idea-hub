@@ -13,8 +13,13 @@ export function route(path: string): Route {
   return { view: 'gallery' };
 }
 
-export function navigate(path: string): void {
-  history.pushState(null, '', path);
+export function navigate(path: string, state: unknown = null): void {
+  // A shared ?lang= link should keep its language while the visitor moves around the SPA.
+  const lang = new URLSearchParams(window.location.search).get('lang');
+  if (lang && path.startsWith('/') && !/[?&]lang=/.test(path)) {
+    path += `${path.includes('?') ? '&' : '?'}lang=${lang}`;
+  }
+  history.pushState(state, '', path);
   window.dispatchEvent(new Event('routechange'));
 }
 

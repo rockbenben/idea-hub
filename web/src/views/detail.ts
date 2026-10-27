@@ -1,8 +1,8 @@
 import { h } from '../dom';
 import { t, getLang } from '../i18n';
-import { fetchItem, postComment, vote, displayTitle, displayDesc, type Comment, type Item } from '../api';
-import { navigate, type Route } from '../router';
-import { registerView, showToast } from '../main';
+import { fetchItem, fetchMyVotes, postComment, vote, displayTitle, displayDesc, type Comment, type Item } from '../api';
+import { currentRoute, navigate, type Route } from '../router';
+import { registerView, setPageTitle, showToast } from '../main';
 import { ticketBand, coverWrap, stampOverlay, statusStamp, linkParts, stampClass } from './gallery';
 import { fmtDate, fmtDateTime } from '../time';
 
@@ -181,17 +181,28 @@ function deliveredWork(item: Item): HTMLElement {
 
 registerView('detail', (root, r: Route) => {
   if (r.view !== 'detail') return;
+  const from = (history.state as { from?: unknown } | null)?.from;
+  const cameFromList = typeof from === 'string' && from.startsWith('/');
+  const isCurrent = () => {
+    const now = currentRoute();
+    return now.view === 'detail' && now.id === r.id;
+  };
   const container = h('div', { class: 'container' });
   container.appendChild(
     h('div', { style: 'margin-top:20px' },
-      h('button', { class: 'btn-ghost', onclick: () => navigate('/') }, `← ${t('detail.back')}`))
+      h('button', {
+        class: 'btn-ghost',
+        onclick: () => { if (cameFromList) history.back(); else navigate('/'); },
+      }, `← ${t('detail.back')}`))
   );
   const body = h('div', { class: 'loading' }, t('list.loading'));
   container.appendChild(body);
   root.appendChild(container);
 
-  fetchItem(r.id)
-    .then(({ item, comments }) => {
+  Promise.all([fetchItem(r.id), fetchMyVotes().catch(() => new Map<number, number>())])
+    .then(([{ item, comments }, myVotes]) => {
+      if (!isCurrent()) return;
+      setPageTitle(displayTitle(item));
       // Rejected items are readable but not votable/commentable (engagement.ts 404s those writes) —
       // so the whole engagement block (vote button, comment list, comment form) is omitted for them.
       const engagementAllowed = item.status !== 'rejected';
@@ -224,7 +235,7 @@ registerView('detail', (root, r: Route) => {
                   comments.push(res.comment);
                   f.reset();
                 } else {
-                  showToast(res.error || t('form.error'), true);
+                  showToast(res.error === 'rate limited' ? t('comment.rate_limited') : res.error || t('form.error'), true);
                 }
               } catch {
                 showToast(t('form.network_error'), true);
@@ -236,23 +247,27 @@ registerView('detail', (root, r: Route) => {
           h('button', { class: 'btn', type: 'submit' }, t('comment.post'))
         );
 
+        const ownCount = myVotes.get(item.id);
+        const shownCount = ownCount ?? item.votes_count;
         let voteBtn: HTMLElement;
         voteBtn = h(
           'button',
           {
-            class: 'vote-btn',
+            class: `vote-btn${ownCount !== undefined ? ' voted' : ''}`,
+            'aria-pressed': String(ownCount !== undefined),
             onclick: async (e: Event) => {
               e.stopPropagation();
               try {
                 const res = await vote(item.id);
                 voteBtn.querySelector('.n')!.textContent = res.votes_count > 0 ? String(res.votes_count) : '';
                 voteBtn.classList.toggle('voted', res.voted);
+                voteBtn.setAttribute('aria-pressed', String(res.voted));
               } catch {
                 showToast(t('list.error'), true);
               }
             },
           },
-          h('span', { class: 'n' }, item.votes_count > 0 ? String(item.votes_count) : ''),
+          h('span', { class: 'n' }, shownCount > 0 ? String(shownCount) : ''),
           h('span', null, `▲ ${t('idea.vote')}`)
         );
 
@@ -321,9 +336,10 @@ registerView('detail', (root, r: Route) => {
           : h('div', null, main)
       );
     })
-    .catch((err) =>
-      body.replaceWith(
-        h('div', { class: 'empty' }, err instanceof Error && err.message === 'not found' ? t('detail.not_found') : t('list.error'))
-      )
-    );
+    .catch((err) => {
+      if (!isCurrent()) return;
+      const notFound = err instanceof Error && err.message === 'not found';
+      setPageTitle(notFound ? t('detail.not_found') : undefined);
+      body.replaceWith(h('div', { class: 'empty' }, notFound ? t('detail.not_found') : t('list.error')));
+    });
 });

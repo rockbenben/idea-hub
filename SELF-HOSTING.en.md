@@ -22,6 +22,7 @@ POST /api/items                 submit a request (honeypot + per-IP rate limit)
 GET  /api/items/:id             detail (with visible comments; rejected readable)
 POST /api/items/:id/vote        vote toggle (cookie identity)
 POST /api/items/:id/comments    post a comment
+GET  /api/votes                 this visitor's votes with fresh counts (no-store)
 GET  /api/stats                 stats
 /api/admin/*                    admin (Bearer ADMIN_TOKEN): full-field editing, comment moderation, OG cover fetching
 ```
@@ -33,7 +34,7 @@ npm install
 npx wrangler d1 execute 365-idea-hub --local --file worker/schema.sql   # init local DB
 npx wrangler dev        # full stack (API + built frontend)
 npm run dev             # or: frontend only (Vite HMR)
-npm test                # 81 tests
+npm test                # 94 tests
 ```
 
 ## Deploy

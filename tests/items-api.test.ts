@@ -67,6 +67,19 @@ describe('GET /api/items', () => {
     expect(data.items.length).toBe(1);
   });
 
+  it('searches q against the tagline shown on delivered cards', async () => {
+    await seedItem({
+      request: 'Something else',
+      status: 'delivered',
+      tagline: '把乱掉的表格竖线排整齐',
+      tagline_en: 'Line up messy tables',
+    });
+    const byZh = await (await api('/api/items?q=%E7%AB%96%E7%BA%BF')).json<any>();
+    const byEn = await (await api('/api/items?q=messy%20tables')).json<any>();
+    expect(byZh.items.length).toBe(1);
+    expect(byEn.items.length).toBe(1);
+  });
+
   it('status=active is an alias for queued + in_progress', async () => {
     await seedItem({ request: 'A', status: 'queued' });
     await seedItem({ request: 'B', status: 'in_progress' });
@@ -300,11 +313,12 @@ describe('edge cache policy', () => {
 
   const PUBLIC_READ = 'public, max-age=30, stale-while-revalidate=300';
 
-  it('serves every public read under the same short cache policy', async () => {
+  it('serves the list and stats with a short public cache, and detail no-store', async () => {
     const id = await seedItem({ status: 'delivered' });
-    for (const path of ['/api/items', `/api/items/${id}`, '/api/stats']) {
+    for (const path of ['/api/items', '/api/stats']) {
       expect((await api(path)).headers.get('Cache-Control'), path).toBe(PUBLIC_READ);
     }
+    expect((await api(`/api/items/${id}`)).headers.get('Cache-Control')).toBe('no-store');
   });
 
   it('marks health no-store so a probe never answers from the edge', async () => {

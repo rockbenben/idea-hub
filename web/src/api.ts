@@ -100,6 +100,13 @@ export function vote(id: number) {
   );
 }
 
+/** Fresh counts for items the current voter already liked — id -> votes_count. */
+export function fetchMyVotes() {
+  return fetch('/api/votes', { cache: 'no-store' })
+    .then((r) => json<{ votes: { id: number; count: number }[] }>(r))
+    .then((r) => new Map<number, number>(r.votes.map((v): [number, number] => [v.id, v.count])));
+}
+
 export function postComment(id: number, payload: { author_name?: string; content: string }) {
   return fetch(`/api/items/${id}/comments`, {
     method: 'POST',

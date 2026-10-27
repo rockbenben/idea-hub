@@ -10,10 +10,11 @@
   // Workers Cache: edge-caches GET responses, so every route states its own policy
   // explicitly — a missing Cache-Control does NOT opt a route out, Cloudflare still
   // stores a headerless 200 GET under its own (much longer) default TTL, which kept a
-  // stale item detail on the edge for minutes after an admin edit. /api/items,
-  // /api/items/:id and /api/stats send `public, max-age=30, stale-while-revalidate=300`,
-  // /api/health sends `no-store`, and /api/admin/* sits behind ADMIN_TOKEN. Zone cache
-  // rules do not apply to Worker-generated responses; this is the mechanism that does.
+  // stale item detail on the edge for minutes after an admin edit. /api/items and /api/stats
+  // send `public, max-age=30, stale-while-revalidate=300`; /api/items/:id, /api/votes and
+  // /api/health send `no-store` (fresh comments/votes, per-visitor vote state, liveness);
+  // /api/admin/* sits behind ADMIN_TOKEN. Zone cache rules do not apply to Worker-generated
+  // responses; this is the mechanism that does.
   "cache": { "enabled": true },
   "d1_databases": [
     {

@@ -5,6 +5,12 @@ import { t, getLang, setLang } from './i18n';
 import { currentRoute, navigate, type Route } from './router';
 
 const app = document.getElementById('app')!;
+const DEFAULT_TITLE = document.title;
+
+/** Route-specific tab title; omit the suffix to restore the bilingual site title. */
+export function setPageTitle(suffix?: string): void {
+  document.title = suffix ? `${suffix} · ${t('nav.brand')}` : DEFAULT_TITLE;
+}
 
 export function showToast(msg: string, isError = false) {
   document.querySelector('.toast')?.remove();
@@ -17,13 +23,31 @@ export function showToast(msg: string, isError = false) {
 
 function nav(active: Route['view']): HTMLElement {
   const link = (view: string, path: string, label: string) =>
-    h('span', { class: `nav-link${active === view ? ' active' : ''}`, onclick: () => navigate(path) }, label);
+    h(
+      'a',
+      {
+        class: `nav-link${active === view ? ' active' : ''}`,
+        href: path,
+        onclick: (e: Event) => {
+          e.preventDefault();
+          navigate(path);
+        },
+      },
+      label
+    );
   return h(
     'nav',
     { class: 'nav' },
     h(
-      'span',
-      { class: 'nav-brand', onclick: () => navigate('/') },
+      'a',
+      {
+        class: 'nav-brand',
+        href: '/',
+        onclick: (e: Event) => {
+          e.preventDefault();
+          navigate('/');
+        },
+      },
       h('span', { class: 'nav-brand-cn' }, t('nav.brand')),
       h('span', { class: 'serial nav-brand-serial' }, 'IDEA HUB')
     ),
@@ -70,6 +94,9 @@ const requested = new Set<Route['view']>();
 
 export function render() {
   const r = currentRoute();
+  // Detail sets its own title once the item arrives; every other view can settle immediately.
+  if (r.view === 'submit') setPageTitle(t('nav.submit'));
+  else if (r.view !== 'detail') setPageTitle();
   app.replaceChildren(nav(r.view));
   const root = h('main');
   app.appendChild(root);

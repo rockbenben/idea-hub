@@ -1,6 +1,6 @@
 import { h } from '../dom';
 import { t, getLang } from '../i18n';
-import { fetchItems, fetchStats, vote, displayTitle, displayDesc, compareItems, type Item } from '../api';
+import { fetchItems, fetchStats, fetchMyVotes, vote, displayTitle, displayDesc, compareItems, type Item } from '../api';
 import { navigate } from '../router';
 import { registerView, showToast } from '../main';
 import { fmtDate } from '../time';
@@ -23,7 +23,8 @@ function matches(item: Item, filters: Filters): boolean {
 
   if (filters.q) {
     const q = filters.q.toLowerCase();
-    const hay = `${item.request} ${item.request_detail ?? ''} ${item.product_name ?? ''} ${item.product_name_en ?? ''}`;
+    // Include everything the card actually shows, including the shipped product's tagline.
+    const hay = `${item.request} ${item.request_detail ?? ''} ${item.product_name ?? ''} ${item.product_name_en ?? ''} ${item.tagline ?? ''} ${item.tagline_en ?? ''}`;
     if (!hay.toLowerCase().includes(q)) return false;
   }
 
@@ -118,40 +119,53 @@ function cardHead(item: Item, rush: boolean): HTMLElement {
   return stampOverlay(statusStamp(item.status), rush);
 }
 
-function itemCard(item: Item): HTMLElement {
+/** Open a detail page and remember the current gallery URL (filters included) for its back button. */
+function openItem(id: number): void {
+  navigate(`/item/${id}`, { from: window.location.pathname + window.location.search });
+}
+
+function itemCard(item: Item, myVotes: Map<number, number>): HTMLElement {
   const rush = item.rush_amount > 0;
   // Voting/commenting are only open on queued/in_progress/delivered items (engagement.ts 404s
   // rejected/pending) — rejected cards are still clickable through to the read-only detail page.
   const interactive = item.status !== 'rejected';
+  // The cached list can lag a just-made vote; the visitor's own fresh count wins.
+  const ownCount = myVotes.get(item.id);
+  const shownCount = ownCount ?? item.votes_count;
 
   let voteBtn: HTMLElement;
   voteBtn = h(
     'button',
     {
-      class: 'feedback-btn',
+      class: `feedback-btn${ownCount !== undefined ? ' voted' : ''}`,
+      'aria-pressed': String(ownCount !== undefined),
       onclick: async (e: Event) => {
         e.stopPropagation();
         try {
           const r = await vote(item.id);
+          if (r.voted) myVotes.set(item.id, r.votes_count);
+          else myVotes.delete(item.id);
           voteBtn.querySelector('.n')!.textContent = r.votes_count > 0 ? String(r.votes_count) : '';
           voteBtn.classList.toggle('voted', r.voted);
+          voteBtn.setAttribute('aria-pressed', String(r.voted));
         } catch {
           showToast(t('list.error'), true);
         }
       },
     },
     '👍',
-    h('span', { class: 'n' }, item.votes_count > 0 ? String(item.votes_count) : '')
+    h('span', { class: 'n' }, shownCount > 0 ? String(shownCount) : '')
   );
 
   const commentsLink = h(
     'a',
     {
       href: `/item/${item.id}`,
+      class: 'comment-link',
       onclick: (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
-        navigate(`/item/${item.id}`);
+        openItem(item.id);
       },
     },
     '💬'
@@ -173,7 +187,7 @@ function itemCard(item: Item): HTMLElement {
     'div',
     {
       class: `project-card clickable${rush ? ' rush' : ''}${item.featured ? ' featured' : ''}`,
-      onclick: () => navigate(`/item/${item.id}`),
+      onclick: () => openItem(item.id),
     },
     ticketBand(item.status, serialText(item), item.category),
     coverWrap(itemCover(item), cardHead(item, rush)),
@@ -264,14 +278,35 @@ registerView('gallery', (root) => {
   // server-side query (the backend does the status filtering) — switching chips re-uses the cache.
   const cache = new Map<string, Item[]>();
   let currentSet: Item[] = [];
+  let loadFailed = false;
+  let myVotes = new Map<number, number>();
   let searchDebounce: ReturnType<typeof setTimeout> | undefined;
   let reqSeq = 0;
 
+  // Restore which cards the visitor already liked. Kept separate from the cached item payload
+  // so the public list can stay cacheable; a failure here only loses the highlight, not the list.
+  const votesReady = fetchMyVotes()
+    .then((votes) => { myVotes = votes; })
+    .catch(() => {});
+
   async function loadStatus(status: string): Promise<Item[]> {
     if (cache.has(status)) return cache.get(status)!;
-    const params: Record<string, string> = { limit: status === 'rejected' ? '50' : '100' };
+    const params: Record<string, string> = { limit: '100' };
     if (status) params.status = status;
-    const items = await fetchItems(params).then((r) => r.items).catch(() => []);
+    const first = await fetchItems({ ...params, page: '1' });
+    // The API caps a page at 100; keep paging so search/category counts see every item,
+    // not just the newest page. Four pages max in flight; a failure falls into the existing
+    // load-error state.
+    const pageCount = Math.ceil(first.total / first.limit);
+    const pages = [first];
+    const pageNumbers = Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => i + 2);
+    for (let i = 0; i < pageNumbers.length; i += 4) {
+      const batch = pageNumbers.slice(i, i + 4).map((page) =>
+        fetchItems({ ...params, page: String(page) })
+      );
+      pages.push(...(await Promise.all(batch)));
+    }
+    const items = pages.flatMap((page) => page.items);
     cache.set(status, items);
     return items;
   }
@@ -287,7 +322,7 @@ registerView('gallery', (root) => {
     setOrDelete('cat', activeCat);
     setOrDelete('q', searchQuery);
     const qs = p.toString();
-    history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    history.replaceState(history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
   }
 
   async function selectStatus(value: string) {
@@ -297,17 +332,27 @@ registerView('gallery', (root) => {
     renderStatusChips();
     grid.replaceChildren();
     loading.style.display = '';
-    const items = await loadStatus(value);
-    if (seq !== reqSeq) return; // user switched status again before this resolved
-    currentSet = items;
+    try {
+      const [items] = await Promise.all([loadStatus(value), votesReady]);
+      if (seq !== reqSeq) return; // user switched status again before this resolved
+      currentSet = items;
+      loadFailed = false;
+    } catch {
+      if (seq !== reqSeq) return;
+      currentSet = [];
+      loadFailed = true;
+    }
     loading.style.display = 'none';
-    renderChips();
+    // A failed fetch must not look like an empty category set; hide facets until a retry succeeds.
+    chips.style.display = loadFailed ? 'none' : '';
+    if (!loadFailed) renderChips();
     renderList();
   }
 
   const statusChip = (value: string, label: string) =>
     h('button', {
       class: `chip${activeStatus === value ? ' active' : ''}`,
+      'aria-pressed': String(activeStatus === value),
       onclick: () => { selectStatus(value); },
     }, label);
 
@@ -338,6 +383,7 @@ registerView('gallery', (root) => {
       'button',
       {
         class: `chip${activeCat === value ? ' active' : ''}`,
+        'aria-pressed': String(activeCat === value),
         onclick: () => { activeCat = value; syncUrl(); renderChips(); renderList(); },
       },
       label,
@@ -349,6 +395,7 @@ registerView('gallery', (root) => {
     class: 'search-input',
     type: 'search',
     placeholder: t('filter.search'),
+    'aria-label': t('filter.search'),
     value: searchQuery,
     oninput: (e: Event) => {
       const val = (e.target as HTMLInputElement).value;
@@ -364,13 +411,19 @@ registerView('gallery', (root) => {
   function renderChips() {
     const { total, byCat } = categoryCounts();
     chips.replaceChildren(
-      catChip('', t('filter.all'), total),
+      catChip('', t('filter.all_cats'), total),
       ...CATS.map((c) => catChip(c, t(`cat.${c}`), byCat[c] ?? 0)),
       searchInput
     );
   }
 
   function renderList() {
+    if (loadFailed) {
+      resultsLine.textContent = '';
+      grid.replaceChildren(h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('list.error')));
+      return;
+    }
+
     const filters: Filters = { cat: activeCat, q: searchQuery };
     let items = currentSet.filter((it) => matches(it, filters));
     items.sort(compareItems);
@@ -378,16 +431,15 @@ registerView('gallery', (root) => {
     resultsLine.textContent = `${items.length} ${t('list.results')}`;
 
     if (!items.length) {
-      grid.replaceChildren(
-        h(
-          'div',
-          { class: 'empty', style: 'grid-column:1/-1' },
-          currentSet.length ? t('list.no_match') : t('projects.empty')
-        )
-      );
+      const emptyText = currentSet.length
+        ? t('list.no_match')
+        : activeStatus
+          ? t('list.status_empty')
+          : t('projects.empty');
+      grid.replaceChildren(h('div', { class: 'empty', style: 'grid-column:1/-1' }, emptyText));
       return;
     }
-    grid.replaceChildren(...items.map(itemCard));
+    grid.replaceChildren(...items.map((it) => itemCard(it, myVotes)));
   }
 
   renderStatusChips();

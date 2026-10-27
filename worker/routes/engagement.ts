@@ -32,6 +32,20 @@ async function findInteractiveItem(db: D1Database, idParam: string) {
     .first<{ id: number }>();
 }
 
+/** Which items the current cookie has voted on. Kept separate from /api/items so the public
+ *  item payloads can stay cacheable; this route is per-visitor and must never be cached. */
+eng.get('/votes', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const voterId = getCookie(c, 'voter_id');
+  if (!voterId) return c.json({ votes: [] });
+  const { results } = await c.env.DB.prepare(
+    'SELECT v.item_id, i.votes_count FROM votes v JOIN items i ON i.id = v.item_id WHERE v.voter_hash = ? ORDER BY v.item_id'
+  )
+    .bind(voterId)
+    .all<{ item_id: number; votes_count: number }>();
+  return c.json({ votes: results.map((r) => ({ id: r.item_id, count: r.votes_count })) });
+});
+
 eng.post('/items/:id/vote', async (c) => {
   const item = await findInteractiveItem(c.env.DB, c.req.param('id'));
   if (!item) return c.json({ error: 'not found' }, 404);
