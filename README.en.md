@@ -20,7 +20,7 @@
 
 A self-hosted **request board + project showcase**, where both halves are the same row of data.
 
-Visitors submit "I wish someone would build X"; others upvote and comment. The maintainer reviews, queues, and builds it. On delivery, the product name, tagline, cover, source and demo links are filled into **that same record** — the request card becomes the product card in place, with the original request still on it. Who asked, and what problem they wanted solved, stays visible forever.
+Visitors submit "I wish someone would build X"; others upvote and comment. The maintainer reviews, queues, and builds it. On delivery, the product name, tagline, cover, source and demo links are filled into **that same record** — the request card becomes the product card in place, with the original request still on it. What problem they wanted solved stays visible forever.
 
 Rejected requests aren't deleted either: they stay public along with the rejection reason, so future submitters can see what won't get picked up.
 
