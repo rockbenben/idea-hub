@@ -94,6 +94,7 @@ const requested = new Set<Route['view']>();
 
 export function render() {
   const r = currentRoute();
+  document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : 'en';
   // Detail sets its own title once the item arrives; every other view can settle immediately.
   if (r.view === 'submit') setPageTitle(t('nav.submit'));
   else if (r.view !== 'detail') setPageTitle();

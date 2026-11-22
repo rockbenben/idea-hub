@@ -140,31 +140,12 @@ a:hover { text-decoration: underline; }
 .chip.active .chip-count { color: var(--paper); }
 .results-count { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); margin: -8px 0 12px; }
 
-/* Detail page vote button (ticket-actions) */
-.vote-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-width: 52px; padding: 8px 6px; border-radius: var(--radius);
-  border: 1px solid var(--ink-faint); background: var(--ticket); color: var(--ink-soft);
-  cursor: pointer; font-family: var(--font-mono);
-}
-.vote-btn:hover { border-color: var(--ink); color: var(--ink); }
-.vote-btn.voted { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); }
-.vote-btn .n { font-size: 16px; font-weight: 700; }
-.vote-btn .n:empty { display: none; }
-.badge {
-  font-size: 11px; font-family: var(--font-mono); padding: 2px 8px;
-  border-radius: var(--radius); border: 1px solid var(--ink-faint); color: var(--ink-soft);
-  background: var(--ticket); white-space: nowrap;
-}
-
 /* Forms */
 .form { display: flex; flex-direction: column; gap: 16px; max-width: 560px; margin: 24px auto; }
 .form.ticket-form {
   background: var(--ticket); border: 1px solid var(--ink-faint); border-radius: var(--radius);
   padding: 24px 20px; box-shadow: 0 1px 0 rgba(39, 50, 73, .10);
 }
-/* Detail page's comment form: same width as the ticket card above it, not the 560px submit-page cap. */
-.form.ticket-form.detail-form { max-width: none; margin: 20px 0 0; }
 .success-panel { gap: 10px; }
 .success-title { margin: 0; font-family: var(--font-display); font-size: 24px; color: var(--ink); font-weight: 400; }
 .success-body, .success-request { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
@@ -249,57 +230,10 @@ a:hover { text-decoration: underline; }
 .sheet-subtitle { margin-top: 10px; font-size: 15px; color: var(--ink); }
 .sheet-subtitle-sm { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
 
-/* Detail — 完整工单 */
-.detail-card {
-  background: var(--ticket); border: 1px solid var(--ink-faint); border-radius: var(--radius);
-  overflow: hidden; margin-top: 20px; box-shadow: 0 1px 0 rgba(39, 50, 73, .10);
-}
-.ticket-head {
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
-  padding: 20px 24px; background: var(--ticket-shade); border-bottom: 2px dashed var(--ink-faint);
-  flex-wrap: wrap;
-}
-.ticket-head-left { display: flex; flex-direction: column; gap: 8px; }
-.ticket-serial { width: fit-content; font-size: 14px; }
-.ticket-title { font-family: var(--font-display); font-size: 24px; color: var(--ink); font-weight: 400; }
-.ticket-head-stamps { display: flex; gap: 8px; align-items: flex-start; padding: 6px 6px 0 0; }
-.ticket-head-stamps .stamp { white-space: nowrap; }
-.ticket-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
-.reg-field { display: flex; flex-direction: column; gap: 4px; }
-.reg-label { font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); letter-spacing: 1px; }
-.reg-value { font-size: 14px; color: var(--ink); line-height: 1.6; white-space: pre-wrap; }
-.reg-value-request { font-weight: 400; }
-.reg-value-detail { color: var(--ink-soft); margin-top: 4px; }
-.ticket-records {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 14px 24px; border-top: 1px solid var(--ink-faint);
-  font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft);
-}
-.ticket-records-links { display: flex; gap: 10px; }
-.ticket-actions { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--ink-faint); }
 .notes-title {
   font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft);
   letter-spacing: 1px; margin-top: 28px;
 }
-
-/* Detail — delivered hero (成品置顶): the shipped product as the page head. Built from the same
- * .project-card/.card-band/.card-cover-wrap pieces gallery cards use, just at a larger scale. */
-.delivered-hero { margin-top: 20px; cursor: default; }
-.hero-info { padding: 20px 24px; gap: 10px; }
-.hero-product-title { font-family: var(--font-display); font-size: 27px; font-weight: 400; color: var(--ink); line-height: 1.25; }
-.hero-info .project-desc { font-size: 14px; -webkit-line-clamp: unset; overflow: visible; }
-.hero-delivered-date { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); }
-
-/* Comments / 评论 */
-.comments { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
-.comment {
-  background: var(--ticket); border: 1px solid var(--ink-faint); border-radius: var(--radius);
-  padding: 12px 14px;
-}
-.comment-meta { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); margin-bottom: 4px; }
-.comment-body { font-size: 14px; color: var(--ink); }
-/* Narrow empty state for "no comments yet" — the default .empty dashed box is sized for gallery grids. */
-.comments .empty { border: none; background: none; padding: 16px; margin: 0; }
 
 /* Projects showcase */
 .showcase { max-width: 1080px; margin: 0 auto; padding: 0 20px 80px; }
