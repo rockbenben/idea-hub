@@ -123,6 +123,9 @@ function openItem(id: number): void {
 
 function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, number>): HTMLElement {
   const rush = item.rush_amount > 0;
+  const titlePath = `/item/${item.id}`;
+  const lang = new URLSearchParams(window.location.search).get('lang');
+  const titleHref = lang ? `${titlePath}?${new URLSearchParams({ lang })}` : titlePath;
   // Voting/commenting are only open on queued/in_progress/delivered items (engagement.ts 404s
   // rejected/pending) — rejected cards are still clickable through to the read-only detail page.
   const interactive = item.status !== 'rejected';
@@ -186,7 +189,7 @@ function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, numb
       : `${t('meta.submitted')} ${fmtDate(item.created_at)}`;
 
   return h(
-    'div',
+    'article',
     {
       class: `project-card clickable${rush ? ' rush' : ''}${item.featured ? ' featured' : ''}`,
       onclick: () => openItem(item.id),
@@ -196,7 +199,17 @@ function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, numb
     h(
       'div',
       { class: 'project-info' },
-      h('div', { class: 'project-title' }, displayTitle(item)),
+      h('h2', { class: 'project-title' },
+        h('a', {
+          href: titleHref,
+          onclick: (event: MouseEvent) => {
+            event.stopPropagation();
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            openItem(item.id);
+          },
+        }, displayTitle(item))
+      ),
       h('div', { class: 'project-desc' }, displayDesc(item)),
       dateRow(dateText),
       feedback
