@@ -11,7 +11,7 @@ function record(label: string, value: string | HTMLElement): HTMLElement {
   return h('div', null, h('dt', null, label), h('dd', null, value));
 }
 
-function readerHeader(item: Item, title: string, feedback: HTMLElement | null): HTMLElement {
+function readerHeader(item: Item, title: string): HTMLElement {
   const delivered = item.status === 'delivered';
   const tagline = getLang() === 'en' ? item.tagline_en || item.tagline : item.tagline || item.tagline_en;
   const links = linkParts(item.demo_url, item.github_url);
@@ -33,8 +33,7 @@ function readerHeader(item: Item, title: string, feedback: HTMLElement | null): 
       ),
       h('h1', { class: 'reader-title' }, title),
       delivered && tagline ? h('p', { class: 'reader-tagline' }, tagline) : null,
-      links.length ? h('div', { class: 'reader-links' }, ...links) : null,
-      feedback
+      links.length ? h('div', { class: 'reader-links' }, ...links) : null
     ),
     cover ? h('div', { class: 'reader-cover-frame' }, cover) : null
   );
@@ -132,8 +131,7 @@ function commentEl(comment: Comment): HTMLElement {
   );
 }
 
-function discussion(item: Item, comments: Comment[], ownCount: number | undefined) {
-  const heading = h('h2', { id: 'reader-discussion', tabindex: '-1' }, t('idea.comments'));
+function discussion(item: Item, comments: Comment[], ownCount: number | undefined): HTMLElement {
   const count = h('span', { class: 'reader-count' }, String(comments.length));
   const empty = h('p', { class: 'reader-comment-empty' }, t('comment.empty'));
   const list = h('ul', { class: 'reader-comments', role: 'list', hidden: !comments.length }, ...comments.map(commentEl));
@@ -189,28 +187,17 @@ function discussion(item: Item, comments: Comment[], ownCount: number | undefine
     status
   ) as HTMLFormElement;
 
-  const controls = h(
-    'div',
-    { class: 'reader-feedback' },
-    voteButton(item, ownCount),
-    h('button', {
-      class: 'reader-control',
-      type: 'button',
-      onclick: () => {
-        heading.focus({ preventScroll: true });
-        heading.scrollIntoView({ block: 'start' });
-      },
-    }, t('idea.comments'), count)
-  );
-  const section = h(
+  return h(
     'section',
-    { class: 'reader-section', 'aria-labelledby': heading.id },
-    heading,
+    { class: 'reader-section', 'aria-labelledby': 'reader-discussion' },
+    h('div', { class: 'reader-discussion-head' },
+      h('h2', { id: 'reader-discussion' }, t('idea.comments'), ' ', count),
+      voteButton(item, ownCount)
+    ),
     form,
     comments.length ? null : empty,
     list
   );
-  return { controls, section };
 }
 
 registerView('detail', (root, route) => {
@@ -239,9 +226,9 @@ registerView('detail', (root, route) => {
       loading.replaceWith(h(
         'article',
         { class: 'reader-article' },
-        readerHeader(item, title, feedback?.controls ?? null),
+        readerHeader(item, title),
         requestSection(item, title),
-        feedback?.section
+        feedback
       ));
     })
     .catch((err) => {

@@ -49,8 +49,7 @@
 .reader-summary { min-inline-size: 0; }
 
 .reader-identity,
-.reader-links,
-.reader-feedback {
+.reader-links {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -89,8 +88,7 @@
   white-space: pre-wrap;
 }
 
-.reader-links,
-.reader-feedback { margin-block-start: 1.125rem; }
+.reader-links { margin-block-start: 1.125rem; }
 
 .reader-links a,
 .reader-control {
@@ -163,6 +161,20 @@
   font: 400 clamp(1.5rem, 1.35rem + .65vw, 1.875rem)/1.25 var(--font-display);
   scroll-margin-block-start: 1rem;
 }
+
+.reader-discussion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  max-inline-size: 42rem;
+  margin-block-end: .875rem;
+}
+
+.reader-discussion-head h2 { margin: 0; }
+.reader-discussion-head .reader-count { font-size: .875rem; }
+.reader-discussion-head h2 .reader-count { color: var(--ink-soft); }
 
 .reader-original,
 .reader-copy,
