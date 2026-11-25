@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, it, expect, beforeAll } from 'vitest';
-import { setupDb } from './helpers';
+import { applySchema, seedItem, setupDb } from './helpers';
 import { CATEGORIES } from '../worker/db';
 
 declare global {
@@ -22,6 +22,17 @@ describe('schema', () => {
       "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('items','votes','comments') ORDER BY name"
     ).all();
     expect(results.map((r: any) => r.name)).toEqual(['comments', 'items', 'votes']);
+  });
+
+  it('preserves existing data when the schema is applied again', async () => {
+    const itemId = await seedItem();
+    await env.DB.prepare("INSERT INTO votes (item_id, voter_hash) VALUES (?, 'voter')").bind(itemId).run();
+    await env.DB.prepare("INSERT INTO comments (item_id, content) VALUES (?, 'comment')").bind(itemId).run();
+    await applySchema();
+    for (const [table, column] of [['items', 'id'], ['votes', 'item_id'], ['comments', 'item_id']]) {
+      const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`).bind(itemId).first();
+      expect(row?.n).toBe(1);
+    }
   });
 
   it('accepts every category in CATEGORIES (code allowlist must match the DB CHECK)', async () => {

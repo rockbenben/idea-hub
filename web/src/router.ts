@@ -13,14 +13,24 @@ export function route(path: string): Route {
   return { view: 'gallery' };
 }
 
-export function navigate(path: string, state: unknown = null): void {
-  // A shared ?lang= link should keep its language while the visitor moves around the SPA.
+export function routeHref(path: string): string {
+  const target = new URL(path, window.location.origin);
   const lang = new URLSearchParams(window.location.search).get('lang');
-  if (lang && path.startsWith('/') && !/[?&]lang=/.test(path)) {
-    path += `${path.includes('?') ? '&' : '?'}lang=${lang}`;
+  if ((lang === 'zh' || lang === 'en') && !target.searchParams.has('lang')) {
+    target.searchParams.set('lang', lang);
   }
-  history.pushState(state, '', path);
+  return target.pathname + target.search + target.hash;
+}
+
+export function navigate(path: string, state: unknown = null): void {
+  history.pushState(state, '', routeHref(path));
   window.dispatchEvent(new Event('routechange'));
+}
+
+export function followRoute(event: MouseEvent, path: string, state?: unknown): void {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigate(path, state);
 }
 
 export function currentRoute(): Route {

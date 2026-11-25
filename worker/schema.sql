@@ -1,10 +1,4 @@
-DROP TABLE IF EXISTS votes;
-DROP TABLE IF EXISTS comments;
-DROP TABLE IF EXISTS ideas;
-DROP TABLE IF EXISTS projects;
-DROP TABLE IF EXISTS items;
-
-CREATE TABLE items (
+CREATE TABLE IF NOT EXISTS items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   number TEXT UNIQUE,                    -- '001'…,接单/交付时授予,拒绝件永远 NULL
   -- 登记组(访客提交)
@@ -38,11 +32,11 @@ CREATE TABLE items (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE INDEX idx_items_status ON items(status);
-CREATE INDEX idx_items_category ON items(category);
-CREATE INDEX idx_items_ip ON items(ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
+CREATE INDEX IF NOT EXISTS idx_items_ip ON items(ip_hash, created_at);
 
-CREATE TABLE votes (
+CREATE TABLE IF NOT EXISTS votes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   voter_hash TEXT NOT NULL,
@@ -50,7 +44,7 @@ CREATE TABLE votes (
   UNIQUE (item_id, voter_hash)
 );
 
-CREATE TABLE comments (
+CREATE TABLE IF NOT EXISTS comments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   author_name TEXT,
@@ -61,4 +55,4 @@ CREATE TABLE comments (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE INDEX idx_comments_item ON comments(item_id);
+CREATE INDEX IF NOT EXISTS idx_comments_item ON comments(item_id);

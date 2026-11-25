@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setupDb, seedItem, api } from './helpers';
 
 const AUTH = { Authorization: 'Bearer test-token' };
@@ -342,5 +342,19 @@ describe('POST /api/admin/fetch-og', () => {
       method: 'POST', headers: JSON_AUTH, body: JSON.stringify({}),
     });
     expect(res.status).toBe(400);
+  });
+
+  it('resolves a relative cover URL against the final page URL after redirects', async () => {
+    const upstream = new Response('<meta property="og:image" content="cover.png"><title>Example</title>');
+    Object.defineProperty(upstream, 'url', { value: 'https://example.com/new/page' });
+    const mock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(upstream).mockResolvedValueOnce(new Response(null, { status: 404 }));
+    try {
+      const response = await api('/api/admin/fetch-og', {
+        method: 'POST', headers: JSON_AUTH, body: JSON.stringify({ url: 'https://example.com/old' }),
+      });
+      expect(await response.json()).toEqual({ success: true, title: 'Example', image: 'https://example.com/new/cover.png' });
+    } finally {
+      mock.mockRestore();
+    }
   });
 });

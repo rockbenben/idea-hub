@@ -60,10 +60,10 @@ describe('POST /api/items/:id/vote', () => {
       )
     );
 
-    // No request should surface an uncaught error (the UNIQUE constraint race).
-    for (const res of responses) {
-      expect(res.status).toBeLessThan(500);
-    }
+    expect(responses.every((res) => res.ok)).toBe(true);
+    const results = await Promise.all(responses.map((res) => res.json<{ voted: boolean; votes_count: number }>()));
+    expect(results.filter((result) => result.voted)).toHaveLength(2);
+    expect(results.every((result) => result.votes_count === Number(result.voted))).toBe(true);
 
     const detail = await (await api(`/api/items/${id}`)).json<any>();
     const { count } = (await env.DB.prepare(
@@ -72,10 +72,9 @@ describe('POST /api/items/:id/vote', () => {
       .bind(id)
       .first<{ count: number }>())!;
 
-    // votes_count must always track the real number of vote rows, and can only be 0 or 1
-    // for a single voter regardless of how the concurrent requests interleaved.
+    // An odd number of toggles reverses the existing vote.
     expect(detail.item.votes_count).toBe(count);
-    expect([0, 1]).toContain(detail.item.votes_count);
+    expect(count).toBe(0);
   });
 });
 

@@ -5,7 +5,8 @@
   "assets": {
     "directory": "./web/dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
   // Workers Cache: edge-caches GET responses, so every route states its own policy
   // explicitly — a missing Cache-Control does NOT opt a route out, Cloudflare still

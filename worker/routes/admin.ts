@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import type { Env } from '../index';
 import { CATEGORIES, ITEM_STATUSES } from '../db';
+import { isJsonObject, parseId } from '../input';
 
 const admin = new Hono<{ Bindings: Env }>();
 
 admin.use('*', async (c, next) => {
+  c.header('Cache-Control', 'no-store');
   const auth = c.req.header('Authorization') || '';
-  if (auth !== `Bearer ${c.env.ADMIN_TOKEN}`) return c.json({ error: 'unauthorized' }, 401);
+  if (!c.env.ADMIN_TOKEN || auth !== `Bearer ${c.env.ADMIN_TOKEN}`) return c.json({ error: 'unauthorized' }, 401);
   await next();
 });
 
@@ -45,9 +47,9 @@ const DELIVERED_AT_RE = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 admin.patch('/items/:id', async (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!Number.isInteger(id) || !body) return c.json({ success: false, error: 'bad request' }, 400);
+  const id = parseId(c.req.param('id'));
+  const body: unknown = await c.req.json().catch(() => null);
+  if (id === null || !isJsonObject(body)) return c.json({ success: false, error: 'bad request' }, 400);
 
   const sets: string[] = [];
   const binds: unknown[] = [];
@@ -57,8 +59,12 @@ admin.patch('/items/:id', async (c) => {
       return c.json({ success: false, error: 'invalid status' }, 400);
     if (k === 'category' && !(CATEGORIES as readonly string[]).includes(v as string))
       return c.json({ success: false, error: 'invalid category' }, 400);
-    if (k === 'request' && typeof v === 'string' && !v.trim())
+    if (k === 'request' && (typeof v !== 'string' || !v.trim()))
       return c.json({ success: false, error: 'request required' }, 400);
+    if ((k === 'priority' || k === 'rush_amount') && !Number.isSafeInteger(v))
+      return c.json({ success: false, error: `${k} must be an integer` }, 400);
+    if (k === 'featured' && v !== 0 && v !== 1)
+      return c.json({ success: false, error: 'featured must be 0 or 1' }, 400);
 
     let value = v;
     if (URL_FIELDS.has(k)) {
@@ -100,8 +106,8 @@ admin.patch('/items/:id', async (c) => {
 });
 
 admin.delete('/items/:id', async (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  if (!Number.isInteger(id)) return c.json({ success: false, error: 'bad id' }, 400);
+  const id = parseId(c.req.param('id'));
+  if (id === null) return c.json({ success: false, error: 'bad id' }, 400);
   await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run();
   return c.json({ success: true });
 });
@@ -111,8 +117,8 @@ admin.get('/comments', async (c) => {
   let sql = 'SELECT * FROM comments';
   const binds: unknown[] = [];
   if (itemId !== undefined) {
-    const id = parseInt(itemId, 10);
-    if (!Number.isInteger(id)) return c.json({ success: false, error: 'bad id' }, 400);
+    const id = parseId(itemId);
+    if (id === null) return c.json({ success: false, error: 'bad id' }, 400);
     sql += ' WHERE item_id = ?';
     binds.push(id);
   }
@@ -122,23 +128,51 @@ admin.get('/comments', async (c) => {
 });
 
 admin.patch('/comments/:id', async (c) => {
+  const id = parseId(c.req.param('id'));
+  if (id === null) return c.json({ success: false, error: 'bad id' }, 400);
   const body = (await c.req.json().catch(() => null)) as { status?: string } | null;
   if (!body || !['visible', 'hidden'].includes(body.status ?? ''))
     return c.json({ success: false, error: 'status must be visible|hidden' }, 400);
   await c.env.DB.prepare('UPDATE comments SET status = ? WHERE id = ?')
-    .bind(body.status, parseInt(c.req.param('id'), 10))
+    .bind(body.status, id)
     .run();
   return c.json({ success: true });
 });
 
 admin.delete('/comments/:id', async (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  if (!Number.isInteger(id)) return c.json({ success: false, error: 'bad id' }, 400);
+  const id = parseId(c.req.param('id'));
+  if (id === null) return c.json({ success: false, error: 'bad id' }, 400);
   await c.env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(id).run();
   return c.json({ success: true });
 });
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const MAX_HTML_BYTES = 200_000;
+
+async function readPrefix(res: Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+  const bytes = new Uint8Array(limit);
+  const reader = res.body?.getReader();
+  if (!reader) return bytes.subarray(0, 0);
+  let length = 0;
+  try {
+    while (length < limit) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value.subarray(0, limit - length);
+      bytes.set(chunk, length);
+      length += chunk.length;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return bytes.subarray(0, length);
+}
+
+function httpUrl(value: unknown, base?: string): URL | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const url = URL.parse(value, base);
+  return url && (url.protocol === 'http:' || url.protocol === 'https:') ? url : null;
+}
 
 /**
  * Extension for the archive key, or `null` to refuse the image.
@@ -194,12 +228,14 @@ async function archiveCover(covers: R2Bucket, remoteUrl: string): Promise<string
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.toLowerCase().startsWith('image/')) return null;
 
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > MAX_COVER_BYTES) return null;
-
     const type = contentType.split(';')[0].trim().toLowerCase();
     const ext = extFromContentType(type);
-    if (!ext) return null;
+    if (!ext || Number(res.headers.get('content-length')) > MAX_COVER_BYTES) {
+      await res.body?.cancel();
+      return null;
+    }
+    const buf = await readPrefix(res, MAX_COVER_BYTES + 1);
+    if (buf.byteLength === 0 || buf.byteLength > MAX_COVER_BYTES) return null;
 
     // Content-addressed key: archiving the same image twice reuses one object, so re-running
     // fetch-og on an item — or two items sharing a project homepage — stops growing the
@@ -220,16 +256,16 @@ async function archiveCover(covers: R2Bucket, remoteUrl: string): Promise<string
 }
 
 admin.post('/fetch-og', async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { url?: string } | null;
-  const url = body?.url;
-  if (!url || !/^https?:\/\//.test(url)) return c.json({ success: false, error: 'valid url required' }, 400);
+  const body: unknown = await c.req.json().catch(() => null);
+  const url = isJsonObject(body) ? httpUrl(body.url) : null;
+  if (!url) return c.json({ success: false, error: 'valid url required' }, 400);
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; IdeaHubBot/1.0)' },
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return c.json({ success: false, error: `upstream ${res.status}` }, 502);
-    const html = (await res.text()).slice(0, 200_000);
+    const html = new TextDecoder().decode(await readPrefix(res, MAX_HTML_BYTES));
     const pick = (prop: string) => {
       const m =
         html.match(new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i')) ||
@@ -237,8 +273,7 @@ admin.post('/fetch-og', async (c) => {
       return m?.[1] ?? null;
     };
     const title = pick('og:title') ?? html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() ?? null;
-    const image = pick('og:image');
-    const remoteUrl = image ? new URL(image, url).href : null;
+    const remoteUrl = httpUrl(pick('og:image'), res.url || url.href)?.href ?? null;
 
     if (remoteUrl && c.env.COVERS) {
       const archived = await archiveCover(c.env.COVERS, remoteUrl);

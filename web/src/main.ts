@@ -1,11 +1,14 @@
 import './fonts.css';
 import './styles.css';
 import { h } from './dom';
-import { t, getLang, setLang } from './i18n';
-import { currentRoute, navigate, type Route } from './router';
+import { t, getLang, setLang, syncLang } from './i18n';
+import { currentRoute, followRoute, routeHref, type Route } from './router';
 
 const app = document.getElementById('app')!;
 const DEFAULT_TITLE = document.title;
+const toastStatus = h('div', { class: 'visually-hidden', role: 'status' });
+document.body.appendChild(toastStatus);
+let toastTimer: ReturnType<typeof setTimeout>;
 
 /** Route-specific tab title; omit the suffix to restore the bilingual site title. */
 export function setPageTitle(suffix?: string): void {
@@ -14,11 +17,20 @@ export function setPageTitle(suffix?: string): void {
 
 export function showToast(msg: string, isError = false) {
   document.querySelector('.toast')?.remove();
-  const toast = h('div', { class: 'toast' }, msg);
+  clearTimeout(toastTimer);
+  toastStatus.textContent = '';
+  const toast = h('div', { class: 'toast', 'aria-hidden': 'true' }, msg);
   if (isError) toast.classList.add('error');
   document.body.appendChild(toast);
-  requestAnimationFrame(() => toast.classList.add('show'));
-  setTimeout(() => toast.remove(), 3000);
+  requestAnimationFrame(() => {
+    if (!toast.isConnected) return;
+    toast.classList.add('show');
+    toastStatus.textContent = msg;
+  });
+  toastTimer = setTimeout(() => {
+    toast.remove();
+    toastStatus.textContent = '';
+  }, 3000);
 }
 
 function nav(active: Route['view']): HTMLElement {
@@ -27,11 +39,9 @@ function nav(active: Route['view']): HTMLElement {
       'a',
       {
         class: `nav-link${active === view ? ' active' : ''}`,
-        href: path,
-        onclick: (e: Event) => {
-          e.preventDefault();
-          navigate(path);
-        },
+        href: routeHref(path),
+        'aria-current': active === view ? 'page' : undefined,
+        onclick: (e: MouseEvent) => followRoute(e, path),
       },
       label
     );
@@ -42,11 +52,8 @@ function nav(active: Route['view']): HTMLElement {
       'a',
       {
         class: 'nav-brand',
-        href: '/',
-        onclick: (e: Event) => {
-          e.preventDefault();
-          navigate('/');
-        },
+        href: routeHref('/'),
+        onclick: (e: MouseEvent) => followRoute(e, '/'),
       },
       h('span', { class: 'nav-brand-cn' }, t('nav.brand')),
       h('span', { class: 'serial nav-brand-serial' }, 'IDEA HUB')
@@ -55,7 +62,7 @@ function nav(active: Route['view']): HTMLElement {
       link('gallery', '/', t('nav.projects')),
       link('submit', '/submit', t('nav.submit'))
     ),
-    h('button', { class: 'lang-switch', onclick: () => setLang(getLang() === 'zh' ? 'en' : 'zh') },
+    h('button', { class: 'lang-switch', 'aria-label': getLang() === 'zh' ? 'English' : '简体中文', onclick: () => setLang(getLang() === 'zh' ? 'en' : 'zh') },
       getLang() === 'zh' ? 'EN' : '中')
   );
 }
@@ -90,29 +97,37 @@ const loaders: Record<Route['view'], () => Promise<unknown>> = {
   detail: () => import('./views/detail'),
   admin: () => import('./views/admin'),
 };
-const requested = new Set<Route['view']>();
+const pendingLoads = new Map<Route['view'], Promise<unknown>>();
 
-export function render() {
+export function render(event?: Event) {
   const r = currentRoute();
+  if (event?.type === 'routechange') syncLang();
   document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : 'en';
-  // Detail sets its own title once the item arrives; every other view can settle immediately.
-  if (r.view === 'submit') setPageTitle(t('nav.submit'));
-  else if (r.view !== 'detail') setPageTitle();
+  setPageTitle(r.view === 'submit' ? t('nav.submit') : r.view === 'admin' ? t('admin.title') : undefined);
   app.replaceChildren(nav(r.view));
-  const root = h('main');
+  const root = h('main', { tabindex: '-1' });
   app.appendChild(root);
   const fn = views[r.view];
   if (fn) {
     fn(root, r);
   } else {
-    root.appendChild(h('div', { class: 'loading' }, t('list.loading')));
-    // Guarded so a chunk that loads but fails to register leaves the spinner up rather than looping.
-    if (!requested.has(r.view)) {
-      requested.add(r.view);
-      loaders[r.view]().then(render);
-    }
+    const loading = h('div', { class: 'loading', role: 'status' }, t('list.loading'));
+    root.appendChild(loading);
+    const load = pendingLoads.get(r.view) ?? loaders[r.view]().finally(() => pendingLoads.delete(r.view));
+    pendingLoads.set(r.view, load);
+    void load.then(() => {
+      if (!root.isConnected) return;
+      const renderer = views[r.view];
+      if (!renderer) throw new Error(`Unregistered view: ${r.view}`);
+      loading.remove();
+      renderer(root, r);
+    }).catch(() => {
+      if (root.isConnected) root.replaceChildren(h('p', { class: 'empty', role: 'alert' }, t('list.error')));
+    });
   }
   app.appendChild(footer());
+  if (event?.type === 'routechange') root.focus();
+  if (event?.type === 'langchange') app.querySelector<HTMLButtonElement>('.lang-switch')?.focus();
 }
 
 window.addEventListener('routechange', render);

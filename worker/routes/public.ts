@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from '../index';
 import { CATEGORIES, PUBLIC_ITEM_COLS, LIST_ITEM_COLS } from '../db';
 import { hashIp } from '../ip';
+import { isJsonObject, parseId } from '../input';
 
 const pub = new Hono<{ Bindings: Env }>();
 
@@ -12,8 +13,8 @@ const EXPLICIT_STATUSES = [...PUBLIC_STATUSES, 'rejected'];
 
 pub.get('/items', async (c) => {
   const { category, status, q } = c.req.query();
-  const sort = c.req.query('sort') === 'old' ? 'created_at ASC' : 'created_at DESC';
-  const page = Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1);
+  const sort = c.req.query('sort') === 'old' ? 'created_at ASC, id ASC' : 'created_at DESC, id DESC';
+  const page = parseId(c.req.query('page') ?? '') ?? 1;
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query('limit') || '20', 10) || 20));
 
   const where: string[] = [];
@@ -46,7 +47,7 @@ pub.get('/items', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT ${LIST_ITEM_COLS}, COUNT(*) OVER () AS _total FROM items ${whereSql} ORDER BY ${sort} LIMIT ? OFFSET ?`
   )
-    .bind(...binds, limit, (page - 1) * limit)
+    .bind(...binds, limit, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * limit))
     .all<Record<string, unknown> & { _total: number }>();
 
   const total = results[0]?._total ?? 0;
@@ -57,10 +58,8 @@ pub.get('/items', async (c) => {
 });
 
 pub.post('/items', async (c) => {
-  let body: Record<string, unknown>;
-  try {
-    body = await c.req.json();
-  } catch {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (!isJsonObject(body)) {
     return c.json({ success: false, error: 'invalid JSON' }, 400);
   }
 
@@ -93,16 +92,11 @@ pub.post('/items', async (c) => {
     return c.json({ success: false, error: 'reference_url must be http(s)' }, 400);
 
   const ipHash = await hashIp(c.req.header('CF-Connecting-IP') ?? 'unknown');
-  const rateCount = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM items WHERE ip_hash = ? AND created_at > datetime('now','-1 hour')`
-  )
-    .bind(ipHash)
-    .first<{ n: number }>();
-  if ((rateCount?.n ?? 0) >= 5) return c.json({ success: false, error: 'rate limited' }, 429);
-
   const row = await c.env.DB.prepare(
     `INSERT INTO items (request, request_detail, request_extra, category, reference_url, submitter, contact, ip_hash)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM items WHERE ip_hash = ? AND created_at > datetime('now','-1 hour')) < 5
+     RETURNING id`
   )
     .bind(
       request,
@@ -112,12 +106,14 @@ pub.post('/items', async (c) => {
       referenceUrl,
       opt('submitter', 50),
       opt('contact', 100),
+      ipHash,
       ipHash
     )
     .first<{ id: number }>();
+  if (!row) return c.json({ success: false, error: 'rate limited' }, 429);
 
   if (c.env.WECHAT_WEBHOOK_URL) {
-    const content = `新需求 #${row!.id}:${request}`;
+    const content = `新需求 #${row.id}:${request}`;
     c.executionCtx.waitUntil(
       fetch(c.env.WECHAT_WEBHOOK_URL, {
         method: 'POST',
@@ -127,12 +123,12 @@ pub.post('/items', async (c) => {
     );
   }
 
-  return c.json({ success: true, id: row!.id });
+  return c.json({ success: true, id: row.id });
 });
 
 pub.get('/items/:id', async (c) => {
-  const id = parseInt(c.req.param('id'), 10);
-  if (!Number.isInteger(id)) return c.json({ error: 'not found' }, 404);
+  const id = parseId(c.req.param('id'));
+  if (id === null) return c.json({ error: 'not found' }, 404);
   const item = await c.env.DB.prepare(
     `SELECT ${PUBLIC_ITEM_COLS} FROM items WHERE id = ? AND status IN (${EXPLICIT_STATUSES.map(() => '?').join(',')})`
   )
@@ -141,7 +137,7 @@ pub.get('/items/:id', async (c) => {
   if (!item) return c.json({ error: 'not found' }, 404);
 
   const { results: comments } = await c.env.DB.prepare(
-    `SELECT id, item_id, author_name, content, created_at FROM comments WHERE item_id = ? AND status = 'visible' ORDER BY created_at ASC`
+    `SELECT id, item_id, author_name, content, created_at FROM comments WHERE item_id = ? AND status = 'visible' ORDER BY created_at ASC, id ASC`
   )
     .bind(id)
     .all();

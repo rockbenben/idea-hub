@@ -29,24 +29,31 @@ GET  /api/stats                 统计
 
 ## 本地开发
 
+开发环境需要 Node.js 22.12 或更高版本。
+
 ```bash
-npm install
+npm ci
 npx wrangler d1 execute 365-idea-hub --local --file worker/schema.sql   # 初始化本地库
-npx wrangler dev        # 全栈(API + 前端构建产物)
-npm run dev             # 或:仅前端(Vite 热更新)
-npm test                # 94 项测试
+npm run build
+npx wrangler dev        # 全栈，默认端口 8787
+npm run dev             # 在另一个终端启动 Vite 热更新，API 请求转发到 8787
+npm test
 ```
+
+如果 Wrangler 使用其他端口，将 `IDEA_HUB_API_ORIGIN` 设为对应地址后再启动 Vite。
 
 ## 部署
 
 ```bash
-# 一次性:建库、迁移、密钥
+# 建库后初始化表并配置密钥
 npx wrangler d1 execute 365-idea-hub --remote --file worker/schema.sql
 npx wrangler secret put ADMIN_TOKEN            # 管理台口令
 npx wrangler secret put WECHAT_WEBHOOK_URL     # 可选:企业微信通知
 
 npm run deploy
 ```
+
+`worker/schema.sql` 可重复执行并保留已有数据。现有表的结构变更需要应用专项迁移。
 
 ### 封面归档（可选）
 

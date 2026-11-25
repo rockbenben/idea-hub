@@ -2,9 +2,11 @@ import { Hono, type Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Env } from '../index';
 import { hashIp } from '../ip';
+import { isJsonObject, parseId } from '../input';
 
 const eng = new Hono<{ Bindings: Env }>();
 const INTERACTIVE_STATUSES = ['queued', 'in_progress', 'delivered'];
+const INTERACTIVE_ITEM = `id = ? AND status IN (${INTERACTIVE_STATUSES.map(() => '?').join(',')})`;
 
 type AppContext = Context<{ Bindings: Env }>;
 
@@ -19,15 +21,16 @@ function persistVoter(c: AppContext, voterId: string) {
     path: '/',
     httpOnly: true,
     sameSite: 'Lax',
+    secure: new URL(c.req.url).protocol === 'https:',
     maxAge: 60 * 60 * 24 * 365,
   });
 }
 
 async function findInteractiveItem(db: D1Database, idParam: string) {
-  const id = parseInt(idParam, 10);
-  if (!Number.isInteger(id)) return null;
+  const id = parseId(idParam);
+  if (id === null) return null;
   return db
-    .prepare(`SELECT id FROM items WHERE id = ? AND status IN (${INTERACTIVE_STATUSES.map(() => '?').join(',')})`)
+    .prepare(`SELECT id FROM items WHERE ${INTERACTIVE_ITEM}`)
     .bind(id, ...INTERACTIVE_STATUSES)
     .first<{ id: number }>();
 }
@@ -47,55 +50,38 @@ eng.get('/votes', async (c) => {
 });
 
 eng.post('/items/:id/vote', async (c) => {
-  const item = await findInteractiveItem(c.env.DB, c.req.param('id'));
-  if (!item) return c.json({ error: 'not found' }, 404);
+  const id = parseId(c.req.param('id'));
+  if (id === null) return c.json({ error: 'not found' }, 404);
 
   const { voterId, isNew } = getVoter(c);
+  const db = c.env.DB;
+  const activeItem = [id, ...INTERACTIVE_STATUSES];
+  // D1 executes the batch as a transaction. Add the vote only when the previous
+  // statement did not remove one, then return the count from the same write.
+  const [, inserted, updated] = await db.batch<{ votes_count: number }>([
+    db.prepare(
+      `DELETE FROM votes WHERE voter_hash = ? AND item_id IN (SELECT id FROM items WHERE ${INTERACTIVE_ITEM})`
+    ).bind(voterId, ...activeItem),
+    db.prepare(
+      `INSERT INTO votes (item_id, voter_hash) SELECT id, ? FROM items WHERE ${INTERACTIVE_ITEM} AND changes() = 0`
+    ).bind(voterId, ...activeItem),
+    db.prepare(
+      `UPDATE items SET votes_count = MAX(votes_count + CASE changes() WHEN 0 THEN -1 ELSE 1 END, 0)
+       WHERE ${INTERACTIVE_ITEM} RETURNING votes_count`
+    ).bind(...activeItem),
+  ]);
+  const row = updated.results[0];
+  if (!row) return c.json({ error: 'not found' }, 404);
   if (isNew) persistVoter(c, voterId);
-
-  // Conditional writes (not SELECT-then-branch) so two concurrent POSTs from the
-  // same voter can't both observe "no vote" and both attempt an INSERT that
-  // collides on the UNIQUE (item_id, voter_hash) constraint.
-  let voted: boolean;
-  const del = await c.env.DB.prepare('DELETE FROM votes WHERE item_id = ? AND voter_hash = ?')
-    .bind(item.id, voterId)
-    .run();
-
-  if (del.meta.changes > 0) {
-    // This request removed an existing vote.
-    await c.env.DB.prepare('UPDATE items SET votes_count = MAX(votes_count - 1, 0) WHERE id = ?')
-      .bind(item.id)
-      .run();
-    voted = false;
-  } else {
-    const ins = await c.env.DB.prepare('INSERT OR IGNORE INTO votes (item_id, voter_hash) VALUES (?, ?)')
-      .bind(item.id, voterId)
-      .run();
-    if (ins.meta.changes > 0) {
-      // This request created the vote.
-      await c.env.DB.prepare('UPDATE items SET votes_count = votes_count + 1 WHERE id = ?')
-        .bind(item.id)
-        .run();
-    }
-    // If ins.meta.changes === 0, a concurrent request already inserted the row
-    // (lost the race) — don't double-count, but the vote does exist now.
-    voted = true;
-  }
-
-  const row = await c.env.DB.prepare('SELECT votes_count FROM items WHERE id = ?')
-    .bind(item.id)
-    .first<{ votes_count: number }>();
-  return c.json({ voted, votes_count: row?.votes_count ?? 0 });
+  return c.json({ voted: inserted.meta.changes > 0, votes_count: row.votes_count });
 });
 
 eng.post('/items/:id/comments', async (c) => {
   const item = await findInteractiveItem(c.env.DB, c.req.param('id'));
   if (!item) return c.json({ error: 'not found' }, 404);
 
-  let body: Record<string, unknown>;
-  try {
-    body = await c.req.json();
-  } catch {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (!isJsonObject(body)) {
     return c.json({ success: false, error: 'invalid JSON' }, 400);
   }
   const content = typeof body.content === 'string' ? body.content.trim() : '';
@@ -109,28 +95,17 @@ eng.post('/items/:id/comments', async (c) => {
   const { voterId, isNew } = getVoter(c);
   if (isNew) persistVoter(c, voterId);
 
-  // Rate limit: max 5 comments per voter per item, enforced via a count query.
-  const count = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM comments WHERE item_id = ? AND voter_hash = ?')
-    .bind(item.id, voterId)
-    .first<{ n: number }>();
-  if ((count?.n ?? 0) >= 5) return c.json({ success: false, error: 'rate limited' }, 429);
-
-  // Per-IP backstop: max 10 comments per hour across all items/voters from one IP
-  // (cookies are trivially cleared, so the per-voter cap alone isn't sufficient).
   const ipHash = await hashIp(c.req.header('CF-Connecting-IP') ?? 'unknown');
-  const ipCount = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM comments WHERE ip_hash = ? AND created_at > datetime('now','-1 hour')`
-  )
-    .bind(ipHash)
-    .first<{ n: number }>();
-  if ((ipCount?.n ?? 0) >= 10) return c.json({ success: false, error: 'rate limited' }, 429);
-
   const comment = await c.env.DB.prepare(
-    `INSERT INTO comments (item_id, author_name, content, voter_hash, ip_hash) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO comments (item_id, author_name, content, voter_hash, ip_hash)
+     SELECT ?, ?, ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM comments WHERE item_id = ? AND voter_hash = ?) < 5
+       AND (SELECT COUNT(*) FROM comments WHERE ip_hash = ? AND created_at > datetime('now','-1 hour')) < 10
      RETURNING id, item_id, author_name, content, created_at`
   )
-    .bind(item.id, author, content, voterId, ipHash)
+    .bind(item.id, author, content, voterId, ipHash, item.id, voterId, ipHash)
     .first();
+  if (!comment) return c.json({ success: false, error: 'rate limited' }, 429);
 
   return c.json({ success: true, comment });
 });

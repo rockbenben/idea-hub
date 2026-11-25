@@ -31,7 +31,10 @@ function clearDraft(): void {
 }
 
 registerView('submit', (root) => {
-  const field = (label: string, input: HTMLElement) => h('div', { class: 'field' }, h('label', null, label), input);
+  const field = (label: string, input: HTMLElement) => {
+    input.id = `submit-${input.getAttribute('name')}`;
+    return h('div', { class: 'field' }, h('label', { for: input.id }, label), input);
+  };
 
   const formHead = h(
     'div',
@@ -63,10 +66,12 @@ registerView('submit', (root) => {
   }) as HTMLInputElement;
 
   const sponsorChoice = h(
-    'div',
-    { class: 'sponsor-choice' },
+    'fieldset',
+    { class: 'field sponsor-group' },
+    h('legend', null, t('sponsor.title')),
+    h('div', { class: 'sponsor-choice' },
     h('label', { class: 'radio-row' }, sponsorRadioNo, h('span', null, t('sponsor.no'))),
-    h('label', { class: 'radio-row' }, sponsorRadioYes, h('span', null, t('sponsor.yes')))
+    h('label', { class: 'radio-row' }, sponsorRadioYes, h('span', null, t('sponsor.yes'))))
   );
 
   const benefit = (label: string) => h('div', { class: 'benefit' }, label);
@@ -126,10 +131,13 @@ registerView('submit', (root) => {
         e.preventDefault();
         const f = e.target as HTMLFormElement;
         const btn = f.querySelector('button[type=submit]') as HTMLButtonElement;
-        btn.disabled = true;
+        if (btn.hasAttribute('aria-disabled')) return;
+        btn.setAttribute('aria-disabled', 'true');
         btn.textContent = t('form.submitting');
-        const data = Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
+        const entries = [...new FormData(f)];
+        const data = Object.fromEntries(entries) as Record<string, string>;
         delete data.sponsor;
+        const submittedDraft = JSON.stringify(entries);
         for (const k of Object.keys(data)) if (!data[k]) delete data[k];
         try {
           const r = await submitItem(data);
@@ -137,23 +145,29 @@ registerView('submit', (root) => {
           // flight; do not clear or replace a newer form's draft with this older response.
           if (!form.isConnected) return;
           if (r.success) {
+            // Preserve any new edits typed while the previous request was saving.
+            if (JSON.stringify([...new FormData(f)]) !== submittedDraft) {
+              showToast(t('form.received_title'));
+              return;
+            }
             clearDraft();
             const panel = h(
               'div',
               { class: 'form ticket-form success-panel' },
-              h('h2', { class: 'success-title' }, t('form.received_title')),
+              h('h2', { class: 'success-title', tabindex: '-1' }, t('form.received_title')),
               h('p', { class: 'success-body' }, t('form.received_body')),
               h('p', { class: 'success-request' }, `${t('form.received_request')}${data.request}`),
               h('button', { class: 'btn', onclick: () => navigate('/') }, t('form.back_wall'))
             );
             form.replaceWith(panel);
+            panel.querySelector('h2')?.focus();
           } else {
             showToast(r.error === 'rate limited' ? t('form.rate_limited') : r.error || t('form.error'), true);
           }
         } catch {
           if (form.isConnected) showToast(t('form.network_error'), true);
         } finally {
-          btn.disabled = false;
+          btn.removeAttribute('aria-disabled');
           btn.textContent = submitLabel();
         }
       },
@@ -174,10 +188,10 @@ registerView('submit', (root) => {
     field(t('form.name'), h('input', { name: 'submitter', maxlength: '50', placeholder: t('form.name_ph') })),
     field(t('form.contact'), h('input', { name: 'contact', maxlength: '100', placeholder: t('form.contact_ph') })),
     field(t('form.extra'), h('textarea', { name: 'request_extra', maxlength: '2000' })),
-    field(t('sponsor.title'), sponsorChoice),
+    sponsorChoice,
     sponsorBlock,
     // Honeypot — hidden from humans, bots fill it
-    h('div', { class: 'hp', 'aria-hidden': 'true' }, h('input', { name: 'website', tabindex: '-1', autocomplete: 'off' })),
+    h('div', { class: 'hp', inert: true }, h('input', { name: 'website', tabindex: '-1', autocomplete: 'off' })),
     h('button', { class: 'btn', type: 'submit' }, submitLabel())
   ) as HTMLFormElement;
 

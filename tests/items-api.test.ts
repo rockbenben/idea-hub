@@ -183,23 +183,25 @@ describe('POST /api/items', () => {
     expect(data.success).toBe(true);
   });
 
-  it('rate limits after 5 submissions from the same IP within an hour', async () => {
+  it('rate limits concurrent submissions from the same IP after five writes', async () => {
     const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4' };
-    for (let i = 1; i <= 5; i++) {
-      const res = await api('/api/items', {
+    const responses = await Promise.all(Array.from({ length: 8 }, (_, i) =>
+      api('/api/items', {
         method: 'POST',
         headers,
         body: JSON.stringify({ request: `T${i}`, category: 'web' }),
-      });
-      expect((await res.json<any>()).success).toBe(true);
-    }
-    const res6 = await api('/api/items', {
+      })
+    ));
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 200, 200, 200, 200, 429, 429, 429]);
+  });
+
+  it('rejects a null JSON body with a validation response', async () => {
+    const res = await api('/api/items', {
       method: 'POST',
-      headers,
-      body: JSON.stringify({ request: 'T6', category: 'web' }),
+      headers: { 'Content-Type': 'application/json' },
+      body: 'null',
     });
-    expect(res6.status).toBe(429);
-    expect((await res6.json<any>()).success).toBe(false);
+    expect(res.status).toBe(400);
   });
 
   it('still allows submissions from a different IP once one IP is capped', async () => {

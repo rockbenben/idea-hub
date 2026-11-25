@@ -29,24 +29,31 @@ GET  /api/stats                 stats
 
 ## Local development
 
+Development requires Node.js 22.12 or later.
+
 ```bash
-npm install
+npm ci
 npx wrangler d1 execute 365-idea-hub --local --file worker/schema.sql   # init local DB
-npx wrangler dev        # full stack (API + built frontend)
-npm run dev             # or: frontend only (Vite HMR)
-npm test                # 94 tests
+npm run build
+npx wrangler dev        # full stack on port 8787
+npm run dev             # in another terminal for Vite HMR and API forwarding to 8787
+npm test
 ```
+
+If Wrangler uses another port, set `IDEA_HUB_API_ORIGIN` to its address before starting Vite.
 
 ## Deploy
 
 ```bash
-# one-time: database, migration, secrets
+# Initialize tables after creating the database, then set secrets
 npx wrangler d1 execute 365-idea-hub --remote --file worker/schema.sql
 npx wrangler secret put ADMIN_TOKEN            # admin console token
 npx wrangler secret put WECHAT_WEBHOOK_URL     # optional WeCom notifications
 
 npm run deploy
 ```
+
+Reapplying `worker/schema.sql` preserves existing data. Apply a dedicated migration for changes to existing tables.
 
 ### Cover archiving (optional)
 

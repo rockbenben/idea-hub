@@ -67,8 +67,8 @@ export function compareItems(a: Item, b: Item): number {
   return numB - numA || b.id - a.id;
 }
 
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok && res.status !== 400 && res.status !== 429) throw new Error(`HTTP ${res.status}`);
+async function json<T>(res: Response, ...handledStatuses: number[]): Promise<T> {
+  if (!res.ok && !handledStatuses.includes(res.status)) throw new Error(`HTTP ${res.status}`);
   return res.json() as Promise<T>;
 }
 
@@ -91,7 +91,7 @@ export function submitItem(payload: Record<string, string>) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  }).then((r) => json<{ success: boolean; id?: number; error?: string }>(r));
+  }).then((r) => json<{ success: boolean; id?: number; error?: string }>(r, 400, 429));
 }
 
 export function vote(id: number) {
@@ -112,7 +112,7 @@ export function postComment(id: number, payload: { author_name?: string; content
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  }).then((r) => json<{ success: boolean; comment?: Comment; error?: string }>(r));
+  }).then((r) => json<{ success: boolean; comment?: Comment; error?: string }>(r, 400, 429));
 }
 
 export function fetchStats() {
@@ -131,7 +131,7 @@ export function adminApi(token: string) {
       }),
     patchItem: (id: number, body: Record<string, unknown>) =>
       fetch(`/api/admin/items/${id}`, { method: 'PATCH', headers, body: JSON.stringify(body) }).then((r) =>
-        json<{ success: boolean; error?: string }>(r)
+        json<{ success: boolean; error?: string }>(r, 400, 409)
       ),
     deleteItem: (id: number) =>
       fetch(`/api/admin/items/${id}`, { method: 'DELETE', headers }).then((r) => json<{ success: boolean }>(r)),

@@ -24,6 +24,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   min-height: 100vh;
+  min-height: 100dvh;
   line-height: 1.6;
 }
 
@@ -31,6 +32,11 @@ a { color: var(--blue); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px; padding: 0; margin: -1px; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 
 .container { max-width: 860px; margin: 0 auto; padding: 0 20px 80px; }
 
@@ -110,7 +116,8 @@ a:hover { text-decoration: underline; }
 .stat:first-child { border-left: none; padding-left: 0; }
 .stat-num { font-family: var(--font-display); font-size: 32px; color: var(--ink); font-weight: 400; }
 .stat-label { font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
-.hero-cta { align-self: flex-end; }
+.hero-cta { align-self: flex-end; text-align: center; }
+.hero-cta:hover { text-decoration: none; }
 
 @media (min-width: 640px) { .hero-title { font-size: 56px; } }
 @media (max-width: 700px) {
@@ -135,7 +142,7 @@ a:hover { text-decoration: underline; }
   border: none; border-bottom: 2px solid var(--ink-faint); border-radius: 0;
   color: var(--ink); padding: 7px 4px; font-size: 14px; font-family: var(--font-sans);
 }
-.search-input:focus { outline: none; border-bottom-color: var(--ink); }
+.search-input:focus { border-bottom-color: var(--ink); }
 .chip-count { font-size: 11px; color: var(--ink-soft); margin-left: 4px; }
 .chip.active .chip-count { color: var(--paper); }
 .gallery-results {
@@ -158,7 +165,7 @@ a:hover { text-decoration: underline; }
 .success-body, .success-request { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
 .success-request { color: var(--ink); overflow-wrap: anywhere; }
 .field { display: flex; flex-direction: column; gap: 4px; }
-.form label {
+.form label, .form legend {
   font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft);
   letter-spacing: .5px;
 }
@@ -169,7 +176,9 @@ a:hover { text-decoration: underline; }
 .form select {
   border: 1px solid var(--ink-faint); border-radius: var(--radius); padding: 6px 8px; background: var(--ticket);
 }
-.form input:focus, .form textarea:focus, .form select:focus { outline: none; border-color: var(--ink); }
+.form input:focus, .form textarea:focus, .form select:focus { border-color: var(--ink); }
+.sponsor-group { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.sponsor-group legend { padding: 0; margin-bottom: 6px; }
 .form textarea { min-height: 110px; resize: vertical; }
 .btn {
   background: var(--seal); color: #fff; font-family: var(--font-display); letter-spacing: 1px;
@@ -354,21 +363,26 @@ a:hover { text-decoration: underline; }
 .link-src:hover { background: var(--ink); color: var(--paper); text-decoration: none; }
 
 /* Admin */
-.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 16px; }
+.admin-table-scroll { overflow-x: auto; margin-top: 16px; }
+.admin-table-scroll:focus-visible { outline-offset: -2px; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; overflow-wrap: anywhere; }
 .admin-table th, .admin-table td { border: 1px solid var(--ink-faint); padding: 8px 10px; text-align: left; vertical-align: top; }
 .admin-table th { color: var(--ink-soft); font-family: var(--font-mono); font-weight: 400; background: var(--ticket-shade); text-transform: none; }
 .admin-table tr:hover td { background: var(--seal-soft); }
 .admin-table tr.row-pending td { border-left: 3px solid var(--rush); background: var(--seal-soft); }
 .admin-tabs { display: flex; gap: 8px; margin-top: 20px; }
 .admin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.admin-pending-count { font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft); }
+.admin-pending-count {
+  font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft);
+  border: 0; background: none; cursor: pointer; padding: 4px;
+}
 .admin-pending-count.has-pending { color: var(--rush); }
 .status-dot-row { display: flex; align-items: center; gap: 6px; }
 .status-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
   background: var(--ink-soft);
 }
-.status-dot.completed { background: var(--seal); }
+.status-dot.delivered { background: var(--seal); }
 .status-dot.in_progress { background: var(--blue); }
 .status-dot.pending { background: var(--rush); }
 /* Compact-row status select was clipping labels like "开发中" — give it room to breathe. */
@@ -384,7 +398,7 @@ a:hover { text-decoration: underline; }
 .admin-table input:focus, .admin-table select:focus, .admin-table textarea:focus,
 .project-edit-form input:focus, .project-edit-form select:focus, .project-edit-form textarea:focus,
 .admin-edit-row input:focus, .admin-edit-row select:focus, .admin-edit-row textarea:focus {
-  border-color: var(--ink); outline: none;
+  border-color: var(--ink);
 }
 /* Checkboxes (e.g. the 置顶/featured toggle) shouldn't inherit the text-input box treatment above —
  * without this override width:100%/padding/border squash them into a tall, thin bar. */

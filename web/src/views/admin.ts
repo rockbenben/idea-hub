@@ -36,9 +36,22 @@ function statusDotClass(status: string): string {
   return '';
 }
 
-/** Labeled field wrapper for the full-field admin-edit-row editors. */
-function field(label: string | null, el: Node): HTMLElement {
-  return h('div', { class: 'field' }, label ? h('label', null, label) : null, el);
+let nextFieldId = 0;
+
+function field(label: string, el: HTMLElement | HTMLSelectElement, control = el): HTMLElement {
+  control.id = `admin-field-${++nextFieldId}`;
+  return h('div', { class: 'field' }, h('label', { for: control.id }, label), el);
+}
+
+function adminTable(label: string, headers: string[]) {
+  const body = h('tbody');
+  const table = h('table', { class: 'admin-table' },
+    h('thead', null, h('tr', null, ...headers.map((text) => h('th', { scope: 'col' }, text)))),
+    body);
+  return {
+    body,
+    region: h('div', { class: 'admin-table-scroll', role: 'region', 'aria-label': label, tabindex: '0' }, table),
+  };
 }
 
 function sectionTitle(text: string): HTMLElement {
@@ -61,20 +74,27 @@ function renderLogin(container: HTMLElement) {
         class: 'form',
         onsubmit: async (e: Event) => {
           e.preventDefault();
-          const input = (e.target as HTMLFormElement).querySelector('input') as HTMLInputElement;
-          const api = adminApi(input.value);
+          const form = e.currentTarget as HTMLFormElement;
+          const input = form.querySelector('input')!;
+          const button = form.querySelector('button')!;
+          if (button.disabled) return;
+          button.disabled = true;
+          const token = input.value;
           try {
-            await api.listItems(); // auth probe
-            sessionStorage.setItem('admin_token', input.value);
+            await adminApi(token).listItems();
+            if (!container.isConnected) return;
+            sessionStorage.setItem('admin_token', token);
             container.replaceChildren();
-            renderPanel(container, input.value);
-          } catch {
-            showToast(t('admin.invalid_token'), true);
+            renderPanel(container, token);
+          } catch (err) {
+            if (container.isConnected) showToast(t(isAuthError(err) ? 'admin.invalid_token' : 'list.error'), true);
+          } finally {
+            button.disabled = false;
           }
         },
       },
-        h('h2', { class: 'sheet-title', style: 'font-size:22px' }, t('admin.title')),
-        h('input', { type: 'password', placeholder: t('admin.token_ph'), required: 'true', style: 'margin-top:16px' }),
+        h('h1', { class: 'sheet-title', style: 'font-size:22px' }, t('admin.title')),
+        h('input', { type: 'password', 'aria-label': t('admin.token_ph'), required: true, style: 'margin-top:16px' }),
         h('button', { class: 'btn', type: 'submit', style: 'margin-top:12px' }, t('admin.login'))))
   );
 }
@@ -82,40 +102,49 @@ function renderLogin(container: HTMLElement) {
 function renderPanel(container: HTMLElement, token: string) {
   const api = adminApi(token);
   const content = h('div');
-  let active = 'items';
+  let active: 'items' | 'comments' = 'items';
+  let requestId = 0;
 
   const tabs = h('div', { class: 'admin-tabs' });
-  const tab = (key: string, label: string) =>
+  const tab = (key: typeof active, label: string) =>
     h('button', {
       class: `chip${active === key ? ' active' : ''}`,
-      onclick: () => { active = key; renderTabs(); show(); },
+      value: key,
+      'aria-pressed': String(active === key),
+      onclick: () => { active = key; syncTabs(); show(); },
     }, label);
-  function renderTabs() {
-    tabs.replaceChildren(
-      tab('items', t('admin.tab_items')),
-      tab('comments', t('admin.tab_comments')));
+  tabs.appendChild(tab('items', t('admin.tab_items')));
+  tabs.appendChild(tab('comments', t('admin.tab_comments')));
+  function syncTabs() {
+    for (const button of tabs.querySelectorAll('button')) {
+      const selected = button.value === active;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
   }
-  renderTabs();
 
-  const pendingCount = h('span', { class: 'admin-pending-count', style: 'cursor:pointer' });
+  const pendingCount = h('button', { class: 'admin-pending-count', type: 'button', hidden: true });
   pendingCount.onclick = () => {
     itemStatusFilter = 'pending';
     active = 'items';
-    renderTabs();
+    syncTabs();
     show();
   };
   const head = h('div', { class: 'admin-head' },
-    h('h2', { class: 'sheet-title', style: 'margin-top:24px;font-size:26px' }, t('admin.title')),
+    h('h1', { class: 'sheet-title', style: 'margin-top:24px;font-size:26px' }, t('admin.title')),
     pendingCount);
 
   container.replaceChildren(head, tabs, content);
 
   async function show() {
-    content.replaceChildren(h('div', { class: 'loading' }, t('list.loading')));
+    if (!content.isConnected) return;
+    const id = ++requestId;
+    content.replaceChildren(h('div', { class: 'loading', role: 'status' }, t('list.loading')));
     try {
-      if (active === 'items') await showItems();
-      else await showComments();
+      if (active === 'items') await showItems(id);
+      else await showComments(id);
     } catch (err) {
+      if (!isCurrent(id)) return;
       if (isAuthError(err)) {
         sessionStorage.removeItem('admin_token');
         showToast(t('admin.session_expired'), true);
@@ -126,6 +155,10 @@ function renderPanel(container: HTMLElement, token: string) {
       showToast(t('list.error'), true);
       content.replaceChildren(h('div', { class: 'empty' }, t('list.error')));
     }
+  }
+
+  function isCurrent(id: number): boolean {
+    return content.isConnected && id === requestId;
   }
 
   /** Full inline edit form for one item (every field, in three sections), rendered as a <tr>
@@ -176,7 +209,7 @@ function renderPanel(container: HTMLElement, token: string) {
     const taglineInput = h('input', { value: item.tagline ?? '' }) as HTMLInputElement;
     const taglineEnInput = h('input', { value: item.tagline_en ?? '' }) as HTMLInputElement;
     const coverInput = h('input', { value: item.cover_url ?? '', placeholder: t('admin.f_cover') }) as HTMLInputElement;
-    const coverPreview = h('img', { style: 'width:120px;display:block;margin-top:4px' }) as HTMLImageElement;
+    const coverPreview = h('img', { alt: '', style: 'width:120px;display:block;margin-top:4px' }) as HTMLImageElement;
     const syncPreview = () => {
       if (coverInput.value) {
         coverPreview.src = coverInput.value;
@@ -197,16 +230,20 @@ function renderPanel(container: HTMLElement, token: string) {
       class: 'btn-ghost',
       onclick: async () => {
         const url = demoInput.value || githubInput.value;
-        if (!url) return;
+        if (!url || fetchOgBtn.hasAttribute('aria-disabled')) return;
+        fetchOgBtn.setAttribute('aria-disabled', 'true');
+        const previousCover = coverInput.value;
         fetchOgBtn.textContent = '…';
         try {
           const r = await api.fetchOg(url);
+          if (!fetchOgBtn.isConnected || previousCover !== coverInput.value || url !== (demoInput.value || githubInput.value)) return;
           if (r.image) coverInput.value = r.image;
           syncPreview();
           showToast(r.image ? t('admin.og_fetched') : t('admin.og_none'));
         } catch {
           showToast(t('admin.fetch_failed'), true);
         } finally {
+          fetchOgBtn.removeAttribute('aria-disabled');
           fetchOgBtn.textContent = t('admin.fetch_og');
         }
       },
@@ -215,6 +252,8 @@ function renderPanel(container: HTMLElement, token: string) {
     const saveBtn = h('button', {
       class: 'btn-save',
       onclick: async () => {
+        if (saveBtn.hasAttribute('aria-disabled')) return;
+        saveBtn.setAttribute('aria-disabled', 'true');
         try {
           const priority = parseInt(priorityInput.value, 10);
           const rushAmount = parseInt(rushAmountInput.value, 10) || 0;
@@ -239,15 +278,18 @@ function renderPanel(container: HTMLElement, token: string) {
             cover_url: coverInput.value || null,
             github_url: githubInput.value || null,
             demo_url: demoInput.value || null,
-            delivered_at: deliveredAtInput.value || null,
+            ...(deliveredAtInput.value !== (item.delivered_at ?? '')
+              ? { delivered_at: deliveredAtInput.value || null } : {}),
             featured: featuredInput.checked ? 1 : 0,
           });
-          if (reportResult(r, t('admin.saved'))) {
+          if (saveBtn.isConnected && reportResult(r, t('admin.saved'))) {
             onClose();
             show();
           }
         } catch {
-          showToast(t('admin.save_failed'), true);
+          if (saveBtn.isConnected) showToast(t('admin.save_failed'), true);
+        } finally {
+          saveBtn.removeAttribute('aria-disabled');
         }
       },
     }, t('admin.save'));
@@ -269,7 +311,7 @@ function renderPanel(container: HTMLElement, token: string) {
 
       sectionTitle(t('admin.section_process')),
       h('div', { class: 'field-row' },
-        field(t('admin.col_status'), h('div', { class: 'status-dot-row' }, dot, statusSel)),
+        field(t('admin.col_status'), h('div', { class: 'status-dot-row' }, dot, statusSel), statusSel),
         field(t('admin.f_number'), numberInput),
         field(t('admin.f_priority'), priorityInput),
         field(t('admin.f_rush_amount'), rushAmountInput),
@@ -284,14 +326,15 @@ function renderPanel(container: HTMLElement, token: string) {
         field(t('admin.f_tagline'), taglineInput),
         field(t('admin.f_tagline_en'), taglineEnInput)),
       h('div', null,
-        h('div', { style: 'display:flex;gap:8px' }, coverInput, fetchOgBtn),
+        field(t('admin.f_cover'), h('div', { style: 'display:flex;gap:8px' }, coverInput, fetchOgBtn), coverInput),
         coverPreview),
       h('div', { class: 'field-row' },
-        field(null, githubInput),
-        field(null, demoInput)),
+        field(t('admin.f_github'), githubInput),
+        field(t('admin.f_demo'), demoInput)),
       h('div', { class: 'field-row' },
         field(t('admin.f_delivered_at'), deliveredAtInput),
-        field(t('admin.f_created_at'), h('div', { class: 'field-readonly' }, fmtDateTime(item.created_at, ADMIN_TZ))),
+        h('div', { class: 'field' }, t('admin.f_created_at'),
+          h('div', { class: 'field-readonly' }, fmtDateTime(item.created_at, ADMIN_TZ))),
         h('label', { class: 'check-row' }, featuredInput, t('admin.featured'))),
 
       h('div', { class: 'admin-actions' }, saveBtn, cancelBtn));
@@ -299,19 +342,29 @@ function renderPanel(container: HTMLElement, token: string) {
     return h('tr', null, h('td', { colspan: '7' }, formBody));
   }
 
-  async function showItems() {
+  async function showItems(id: number) {
     const { items } = await api.listItems();
-    const pendingN = items.filter((i) => i.status === 'pending').length;
-    pendingCount.textContent = `${t('admin.pending_n')} ${pendingN}`;
-    pendingCount.classList.toggle('has-pending', pendingN > 0);
-
+    if (!isCurrent(id)) return;
     const statusCounts: Record<string, number> = {};
     for (const item of items) statusCounts[item.status] = (statusCounts[item.status] ?? 0) + 1;
+    function refreshPendingCount() {
+      const count = statusCounts.pending ?? 0;
+      pendingCount.textContent = `${t('admin.pending_n')} ${count}`;
+      pendingCount.hidden = false;
+      pendingCount.classList.toggle('has-pending', count > 0);
+    }
+    refreshPendingCount();
 
     const itemChip = (value: string, label: string, count: number) =>
       h('button', {
         class: `chip${itemStatusFilter === value ? ' active' : ''}`,
-        onclick: () => { itemStatusFilter = value; renderItemsContent(); },
+        value,
+        'aria-pressed': String(itemStatusFilter === value),
+        onclick: () => {
+          itemStatusFilter = value;
+          renderItemsContent();
+          chips.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+        },
       }, label, ' ', h('span', { class: 'chip-count' }, String(count)));
 
     const chips = h('div', { class: 'filter-bar' });
@@ -323,11 +376,11 @@ function renderPanel(container: HTMLElement, token: string) {
 
       const filtered = itemStatusFilter ? items.filter((i) => i.status === itemStatusFilter) : items;
       const headers = ['#', t('admin.col_content'), t('admin.col_cat'), t('admin.col_status'), t('admin.col_number'), t('admin.col_rush'), t('admin.col_actions')];
-      const table = h('table', { class: 'admin-table' },
-        h('tr', null, ...headers.map((x) => h('th', null, x))));
+      const { body, region } = adminTable(t('admin.tab_items'), headers);
       for (const item of filtered) {
         const dot = h('span', { class: `status-dot ${statusDotClass(item.status)}` });
         const statusSel = h('select', {
+          'aria-label': t('admin.col_status'),
           onchange: () => {
             dot.className = `status-dot ${statusDotClass(statusSel.value)}`;
           },
@@ -337,8 +390,8 @@ function renderPanel(container: HTMLElement, token: string) {
             if (s === item.status) o.setAttribute('selected', 'true');
             return o;
           })) as unknown as HTMLSelectElement;
-        const numInput = h('input', { value: item.number ?? '', style: 'width:56px' }) as HTMLInputElement;
-        const rushInput = h('input', { value: String(item.rush_amount), style: 'width:56px', type: 'number' }) as HTMLInputElement;
+        const numInput = h('input', { 'aria-label': t('admin.col_number'), value: item.number ?? '', style: 'width:56px' }) as HTMLInputElement;
+        const rushInput = h('input', { 'aria-label': t('admin.col_rush'), value: String(item.rush_amount), style: 'width:56px', type: 'number' }) as HTMLInputElement;
 
         const metaParts = [`${t('meta.submitted')} ${fmtDate(item.created_at, ADMIN_TZ)}`];
         if (item.delivered_at) metaParts.push(`${t('meta.delivered')} ${fmtDate(item.delivered_at, ADMIN_TZ)}`);
@@ -348,16 +401,38 @@ function renderPanel(container: HTMLElement, token: string) {
         const save = h('button', {
           class: 'btn-save',
           onclick: async () => {
+            if (save.hasAttribute('aria-disabled') || editRow) return;
+            save.setAttribute('aria-disabled', 'true');
+            editBtn.setAttribute('aria-disabled', 'true');
             try {
-              const amount = parseInt(rushInput.value, 10) || 0;
-              const r = await api.patchItem(item.id, {
+              const changes = {
                 status: statusSel.value,
                 number: numInput.value || null,
-                rush_amount: amount,
-              });
-              reportResult(r, t('admin.saved'));
+                rush_amount: parseInt(rushInput.value, 10) || 0,
+              };
+              const r = await api.patchItem(item.id, changes);
+              if (save.isConnected && reportResult(r, t('admin.saved'))) {
+                const previousStatus = item.status;
+                Object.assign(item, changes);
+                if (changes.status !== previousStatus) {
+                  statusCounts[previousStatus]--;
+                  statusCounts[changes.status] = (statusCounts[changes.status] ?? 0) + 1;
+                  for (const chip of chips.querySelectorAll('button')) {
+                    if (chip.value) chip.querySelector('.chip-count')!.textContent = String(statusCounts[chip.value] ?? 0);
+                  }
+                  refreshPendingCount();
+                }
+                row.classList.toggle('row-pending', item.status === 'pending');
+                if (itemStatusFilter && item.status !== itemStatusFilter) {
+                  row.remove();
+                  chips.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+                }
+              }
             } catch {
               showToast(t('admin.save_failed'), true);
+            } finally {
+              save.removeAttribute('aria-disabled');
+              editBtn.removeAttribute('aria-disabled');
             }
           },
         }, t('admin.save'));
@@ -379,18 +454,27 @@ function renderPanel(container: HTMLElement, token: string) {
         let editBtn: HTMLElement;
         editBtn = h('button', {
           class: 'btn-ghost-sm',
+          'aria-expanded': 'false',
           onclick: () => {
+            if (editBtn.hasAttribute('aria-disabled')) return;
             if (editRow) {
               editRow.remove();
               editRow = null;
+              save.removeAttribute('aria-disabled');
+              editBtn.setAttribute('aria-expanded', 'false');
               editBtn.textContent = t('admin.edit');
               return;
             }
             editRow = itemEditRow(item, () => {
               editRow?.remove();
               editRow = null;
+              save.removeAttribute('aria-disabled');
+              editBtn.setAttribute('aria-expanded', 'false');
               editBtn.textContent = t('admin.edit');
+              editBtn.focus();
             });
+            save.setAttribute('aria-disabled', 'true');
+            editBtn.setAttribute('aria-expanded', 'true');
             editBtn.textContent = t('admin.cancel');
             row.insertAdjacentElement('afterend', editRow);
           },
@@ -409,19 +493,19 @@ function renderPanel(container: HTMLElement, token: string) {
           h('td', null, numInput),
           h('td', null, rushInput),
           h('td', null, h('div', { class: 'admin-actions' }, save, editBtn, del)));
-        table.appendChild(row);
+        body.appendChild(row);
       }
-      content.replaceChildren(chips, table);
+      content.replaceChildren(chips, region);
     }
 
     renderItemsContent();
   }
 
-  async function showComments() {
+  async function showComments(id: number) {
     const { comments } = await api.listComments();
-    const headers = ['#', t('admin.col_item'), t('admin.col_author'), t('admin.col_content'), t('admin.col_status'), ''];
-    const table = h('table', { class: 'admin-table' },
-      h('tr', null, ...headers.map((x) => h('th', null, x))));
+    if (!isCurrent(id)) return;
+    const headers = ['#', t('admin.col_item'), t('admin.col_author'), t('admin.col_content'), t('admin.col_status'), t('admin.col_actions')];
+    const { body, region } = adminTable(t('admin.tab_comments'), headers);
     for (const c of comments) {
       const toggle = h('button', {
         class: 'btn-ghost-sm',
@@ -446,7 +530,7 @@ function renderPanel(container: HTMLElement, token: string) {
           }
         },
       }, t('admin.del'));
-      table.appendChild(h('tr', null,
+      body.appendChild(h('tr', null,
         h('td', null, String(c.id)),
         h('td', null, String(c.item_id)),
         h('td', null, c.author_name ?? ''),
@@ -454,7 +538,7 @@ function renderPanel(container: HTMLElement, token: string) {
         h('td', null, c.status),
         h('td', null, h('div', { class: 'admin-actions' }, toggle, del))));
     }
-    content.replaceChildren(table);
+    content.replaceChildren(region);
   }
 
   show();

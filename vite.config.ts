@@ -41,6 +41,7 @@ function preloadHomeChunk(): Plugin {
 
 export default defineConfig({
   root: 'web',
+  server: { proxy: { '/api': process.env.IDEA_HUB_API_ORIGIN || 'http://127.0.0.1:8787' } },
   build: { outDir: 'dist', emptyOutDir: true },
   plugins: [preloadHomeChunk()],
 });

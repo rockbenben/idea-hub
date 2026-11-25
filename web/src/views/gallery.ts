@@ -1,7 +1,7 @@
 import { h } from '../dom';
 import { t, getLang } from '../i18n';
 import { fetchItems, fetchStats, fetchMyVotes, vote, displayTitle, displayDesc, compareItems, type Item } from '../api';
-import { navigate } from '../router';
+import { followRoute, navigate, routeHref } from '../router';
 import { registerView, showToast } from '../main';
 import { fmtDate } from '../time';
 
@@ -93,12 +93,15 @@ function serialText(item: Item): string {
 
 function itemCover(item: Item): HTMLElement {
   if (item.status === 'rejected') return h('div', { class: 'project-cover-fallback cover-rejected' }, '✕');
-  if (item.status === 'delivered') {
-    return item.cover_url
-      ? h('img', { class: 'project-cover', src: item.cover_url, alt: displayTitle(item), loading: 'lazy' })
-      : h('div', { class: 'project-cover-fallback' }, serialText(item));
+  if (item.status === 'delivered' && item.cover_url) {
+    const image = h('img', { class: 'project-cover', alt: '', loading: 'lazy', decoding: 'async' });
+    image.addEventListener('error', () =>
+      image.replaceWith(h('div', { class: 'project-cover-fallback' }, serialText(item))), { once: true });
+    image.setAttribute('src', item.cover_url);
+    return image;
   }
-  return h('div', { class: 'project-cover-fallback' }, item.number ? `NO.${item.number}` : '🔨');
+  const label = item.status === 'delivered' || item.number ? serialText(item) : '🔨';
+  return h('div', { class: 'project-cover-fallback' }, label);
 }
 
 /** Card head: status stamp + optional rush stamp overlay. Stamps mark exception states;
@@ -117,15 +120,15 @@ function cardHead(item: Item, rush: boolean): HTMLElement {
 }
 
 /** Open a detail page and remember the current gallery URL (filters included) for its back button. */
-function openItem(id: number): void {
-  navigate(`/item/${id}`, { from: window.location.pathname + window.location.search });
+function galleryState() {
+  return { from: window.location.pathname + window.location.search };
 }
 
 function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, number>): HTMLElement {
   const rush = item.rush_amount > 0;
   const titlePath = `/item/${item.id}`;
-  const lang = new URLSearchParams(window.location.search).get('lang');
-  const titleHref = lang ? `${titlePath}?${new URLSearchParams({ lang })}` : titlePath;
+  const titleHref = routeHref(titlePath);
+  const title = displayTitle(item);
   // Voting/commenting are only open on queued/in_progress/delivered items (engagement.ts 404s
   // rejected/pending) — rejected cards are still clickable through to the read-only detail page.
   const interactive = item.status !== 'rejected';
@@ -139,6 +142,7 @@ function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, numb
     {
       class: `feedback-btn${voted ? ' voted' : ''}`,
       'aria-pressed': String(voted),
+      'aria-label': `${t('idea.vote')} · ${title}`,
       onclick: async (e: Event) => {
         e.stopPropagation();
         if (voteBtn.hasAttribute('aria-disabled')) return;
@@ -165,12 +169,12 @@ function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, numb
   const commentsLink = h(
     'a',
     {
-      href: `/item/${item.id}`,
+      href: titleHref,
       class: 'comment-link',
-      onclick: (e: Event) => {
-        e.preventDefault();
+      'aria-label': `${t('idea.comments')} · ${title}`,
+      onclick: (e: MouseEvent) => {
         e.stopPropagation();
-        openItem(item.id);
+        followRoute(e, titlePath, galleryState());
       },
     },
     '💬'
@@ -192,7 +196,11 @@ function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, numb
     'article',
     {
       class: `project-card clickable${rush ? ' rush' : ''}${item.featured ? ' featured' : ''}`,
-      onclick: () => openItem(item.id),
+      onclick: (event: MouseEvent) => {
+        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+          navigate(titlePath, galleryState());
+        }
+      },
     },
     ticketBand(item.status, serialText(item), item.category),
     coverWrap(itemCover(item), cardHead(item, rush)),
@@ -204,11 +212,9 @@ function itemCard(item: Item, myVotes: Set<number>, voteCounts: Map<number, numb
           href: titleHref,
           onclick: (event: MouseEvent) => {
             event.stopPropagation();
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            openItem(item.id);
+            followRoute(event, titlePath, galleryState());
           },
-        }, displayTitle(item))
+        }, title)
       ),
       h('div', { class: 'project-desc' }, displayDesc(item)),
       dateRow(dateText),
@@ -270,7 +276,7 @@ registerView('gallery', (root) => {
       ),
       h('div', { class: 'stats' }, heroStat('delivered'), heroStat('in_progress'), heroStat('queued'), heroStat('total'))
     ),
-    h('button', { class: 'btn hero-cta', onclick: () => navigate('/submit') }, t('hero.cta'))
+    h('a', { class: 'btn hero-cta', href: routeHref('/submit'), onclick: (e: MouseEvent) => followRoute(e, '/submit') }, t('hero.cta'))
   );
 
   const grid = h('div', { class: 'project-grid' });
@@ -339,14 +345,16 @@ registerView('gallery', (root) => {
     setOrDelete('sort', sortByVotes ? 'votes' : '');
     setOrDelete('q', searchQuery);
     const qs = p.toString();
-    history.replaceState(history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    history.replaceState(history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
   }
 
   async function selectStatus(value: string) {
     const seq = ++reqSeq;
     activeStatus = value;
     syncUrl();
+    const hadFocus = statusChips.contains(document.activeElement);
     renderStatusChips();
+    if (hadFocus) statusChips.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     grid.replaceChildren();
     resultsLine.textContent = '';
     loading.hidden = false;
@@ -401,7 +409,17 @@ registerView('gallery', (root) => {
       {
         class: `chip${activeCat === value ? ' active' : ''}`,
         'aria-pressed': String(activeCat === value),
-        onclick: () => { activeCat = value; syncUrl(); renderChips(); renderList(); },
+        onclick: () => {
+          activeCat = value;
+          syncUrl();
+          for (const chip of chips.querySelectorAll('button')) {
+            const selected = chip.value === value;
+            chip.classList.toggle('active', selected);
+            chip.setAttribute('aria-pressed', String(selected));
+          }
+          renderList();
+        },
+        value,
       },
       label,
       ' ',
@@ -428,11 +446,19 @@ registerView('gallery', (root) => {
 
   function renderChips() {
     const { total, byCat } = categoryCounts();
-    chips.replaceChildren(
+    const focusedValue = (document.activeElement instanceof HTMLButtonElement && chips.contains(document.activeElement))
+      ? document.activeElement.value : undefined;
+    for (const chip of chips.querySelectorAll('button')) chip.remove();
+    if (searchInput.parentElement !== chips) chips.appendChild(searchInput);
+    const buttons = document.createDocumentFragment();
+    for (const chip of [
       catChip('', t('filter.all_cats'), total),
       ...CATS.map((c) => catChip(c, t(`cat.${c}`), byCat[c] ?? 0)),
-      searchInput
-    );
+    ]) buttons.appendChild(chip);
+    chips.insertBefore(buttons, searchInput);
+    if (focusedValue !== undefined) {
+      [...chips.querySelectorAll('button')].find((chip) => chip.value === focusedValue)?.focus();
+    }
   }
 
   function renderList() {
@@ -491,7 +517,7 @@ registerView('gallery', (root) => {
   fetchStats()
     .then((s) => {
       for (const k of ['total', 'queued', 'in_progress', 'delivered'] as const) {
-        const el = document.getElementById(`stat-${k}`);
+        const el = root.querySelector(`#stat-${k}`);
         if (el) el.textContent = String(s[k]);
       }
     })

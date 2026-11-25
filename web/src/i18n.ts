@@ -355,6 +355,10 @@ export function getLang(): Lang {
   return current;
 }
 
+export function syncLang(): void {
+  current = detectLang();
+}
+
 export function setLang(l: Lang): void {
   current = l;
   try {
@@ -363,7 +367,7 @@ export function setLang(l: Lang): void {
   // An explicit switch must win over a ?lang= link on the next reload too.
   const p = new URLSearchParams(window.location.search);
   p.set('lang', l);
-  history.replaceState(history.state, '', `${window.location.pathname}?${p.toString()}`);
+  history.replaceState(history.state, '', `${window.location.pathname}?${p.toString()}${window.location.hash}`);
   window.dispatchEvent(new CustomEvent('langchange', { detail: l }));
 }
 
