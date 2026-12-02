@@ -23,9 +23,8 @@ OUT="$ROOT/web/public/fonts"
 CSS="$ROOT/web/src/fonts.css"
 
 # Keep in sync with --font-display / --font-sans / --font-mono in web/src/styles.css.
-# Noto 500 is intentionally absent: the one 500-weight rule was flattened to 400, and
-# each extra weight re-declares ~100 CJK subsets (~120 KB of unicode-range CSS).
-FAMILIES="family=ZCOOL+QingKe+HuangYou&family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;700"
+# Request the Noto variable weight range so each CJK subset is declared only once.
+FAMILIES="family=ZCOOL+QingKe+HuangYou&family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+SC:wght@400..700"
 # Google serves the ttf-era stylesheet to unrecognised clients; this UA gets woff2.
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -47,14 +46,14 @@ css = open(f"{tmp}/google.css", encoding="utf-8").read()
 # ASCII-only, and body Latin rides the latin subset. Commented blocks only —
 # the numbered CJK slices have no comment and are always kept.
 DROP = {
-    "IBM Plex Mono": {"cyrillic", "cyrillic-ext", "greek", "vietnamese", "latin-ext"},
+    "IBM Plex Mono": {"cyrillic", "cyrillic-ext", "greek", "vietnamese", "latin-ext", "symbols2"},
     "Noto Sans SC": {"cyrillic", "cyrillic-ext", "greek", "vietnamese", "latin-ext"},
 }
-FACE = re.compile(r"(?:/\* [a-z-]+ \*/\n)?@font-face \{[^}]+\}\n")
+FACE = re.compile(r"(?:/\* [a-z0-9-]+ \*/\n)?@font-face \{[^}]+\}\n")
 
 def keep(m):
     block = m.group(0)
-    subset = re.match(r"/\* ([a-z-]+) \*/", block)
+    subset = re.match(r"/\* ([a-z0-9-]+) \*/", block)
     fam = re.search(r"font-family: '([^']+)'", block).group(1)
     return "" if subset and subset.group(1) in DROP.get(fam, set()) else block
 

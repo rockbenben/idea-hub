@@ -1,11 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Env } from '../index';
+import { INTERACTIVE_STATUSES, PUBLIC_STATUSES } from '../db';
 import { hashIp } from '../ip';
 import { isJsonObject, parseId } from '../input';
 
 const eng = new Hono<{ Bindings: Env }>();
-const INTERACTIVE_STATUSES = ['queued', 'in_progress', 'delivered'];
 const INTERACTIVE_ITEM = `id = ? AND status IN (${INTERACTIVE_STATUSES.map(() => '?').join(',')})`;
 
 type AppContext = Context<{ Bindings: Env }>;
@@ -42,9 +42,10 @@ eng.get('/votes', async (c) => {
   const voterId = getCookie(c, 'voter_id');
   if (!voterId) return c.json({ votes: [] });
   const { results } = await c.env.DB.prepare(
-    'SELECT v.item_id, i.votes_count FROM votes v JOIN items i ON i.id = v.item_id WHERE v.voter_hash = ? ORDER BY v.item_id'
+    `SELECT v.item_id, i.votes_count FROM votes v JOIN items i ON i.id = v.item_id
+     WHERE v.voter_hash = ? AND i.status IN (${PUBLIC_STATUSES.map(() => '?').join(',')}) ORDER BY v.item_id`
   )
-    .bind(voterId)
+    .bind(voterId, ...PUBLIC_STATUSES)
     .all<{ item_id: number; votes_count: number }>();
   return c.json({ votes: results.map((r) => ({ id: r.item_id, count: r.votes_count })) });
 });

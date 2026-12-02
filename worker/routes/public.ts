@@ -1,15 +1,10 @@
 import { Hono } from 'hono';
 import type { Env } from '../index';
-import { CATEGORIES, PUBLIC_ITEM_COLS, LIST_ITEM_COLS } from '../db';
+import { CATEGORIES, INTERACTIVE_STATUSES, PUBLIC_STATUSES, PUBLIC_ITEM_COLS, LIST_ITEM_COLS } from '../db';
 import { hashIp } from '../ip';
 import { isJsonObject, parseId } from '../input';
 
 const pub = new Hono<{ Bindings: Env }>();
-
-const PUBLIC_STATUSES = ['queued', 'in_progress', 'delivered'];
-// Statuses selectable via explicit ?status=; rejected is browsable only when asked for explicitly
-// (never via the default filter or the active alias). pending is never publicly reachable.
-const EXPLICIT_STATUSES = [...PUBLIC_STATUSES, 'rejected'];
 
 pub.get('/items', async (c) => {
   const { category, status, q } = c.req.query();
@@ -22,12 +17,12 @@ pub.get('/items', async (c) => {
   if (status === 'active') {
     where.push('status IN (?,?)');
     binds.push('queued', 'in_progress');
-  } else if (status && EXPLICIT_STATUSES.includes(status)) {
+  } else if (status && (PUBLIC_STATUSES as readonly string[]).includes(status)) {
     where.push('status = ?');
     binds.push(status);
   } else {
-    where.push(`status IN (${PUBLIC_STATUSES.map(() => '?').join(',')})`);
-    binds.push(...PUBLIC_STATUSES);
+    where.push(`status IN (${INTERACTIVE_STATUSES.map(() => '?').join(',')})`);
+    binds.push(...INTERACTIVE_STATUSES);
   }
   if (category && (CATEGORIES as readonly string[]).includes(category)) {
     where.push('category = ?');
@@ -41,20 +36,17 @@ pub.get('/items', async (c) => {
   }
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
-  // COUNT(*) OVER () rides along on the page query — one D1 round trip instead of two.
-  // It only lands on returned rows, so an empty page reports total 0 (pagination past the
-  // end is the only case that differs, and nothing reads total there).
-  const { results } = await c.env.DB.prepare(
-    `SELECT ${LIST_ITEM_COLS}, COUNT(*) OVER () AS _total FROM items ${whereSql} ORDER BY ${sort} LIMIT ? OFFSET ?`
-  )
-    .bind(...binds, limit, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * limit))
-    .all<Record<string, unknown> & { _total: number }>();
-
-  const total = results[0]?._total ?? 0;
-  const items = results.map(({ _total, ...row }) => row);
+  // One D1 batch keeps the page and its total on the same snapshot, including empty pages.
+  const db = c.env.DB;
+  const offset = Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * limit);
+  const [count, rows] = await db.batch<Record<string, unknown>>([
+    db.prepare(`SELECT COUNT(*) AS total FROM items ${whereSql}`).bind(...binds),
+    db.prepare(`SELECT ${LIST_ITEM_COLS} FROM items ${whereSql} ORDER BY ${sort} LIMIT ? OFFSET ?`)
+      .bind(...binds, limit, offset),
+  ]);
 
   c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
-  return c.json({ items, total, page, limit });
+  return c.json({ items: rows.results, total: count.results[0].total, page, limit });
 });
 
 pub.post('/items', async (c) => {
@@ -130,9 +122,9 @@ pub.get('/items/:id', async (c) => {
   const id = parseId(c.req.param('id'));
   if (id === null) return c.json({ error: 'not found' }, 404);
   const item = await c.env.DB.prepare(
-    `SELECT ${PUBLIC_ITEM_COLS} FROM items WHERE id = ? AND status IN (${EXPLICIT_STATUSES.map(() => '?').join(',')})`
+    `SELECT ${PUBLIC_ITEM_COLS} FROM items WHERE id = ? AND status IN (${PUBLIC_STATUSES.map(() => '?').join(',')})`
   )
-    .bind(id, ...EXPLICIT_STATUSES)
+    .bind(id, ...PUBLIC_STATUSES)
     .first<Record<string, unknown>>();
   if (!item) return c.json({ error: 'not found' }, 404);
 

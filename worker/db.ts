@@ -1,7 +1,9 @@
 export const CATEGORIES = ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const ITEM_STATUSES = ['pending', 'queued', 'in_progress', 'delivered', 'rejected'] as const;
+export const INTERACTIVE_STATUSES = ['queued', 'in_progress', 'delivered'] as const;
+export const PUBLIC_STATUSES = [...INTERACTIVE_STATUSES, 'rejected'] as const;
+export const ITEM_STATUSES = ['pending', ...PUBLIC_STATUSES] as const;
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 
 export interface ItemRow {

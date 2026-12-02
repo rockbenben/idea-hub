@@ -102,6 +102,17 @@ describe('GET /api/votes', () => {
     const after = await api('/api/votes', { headers: { cookie } });
     expect((await after.json<any>()).votes).toEqual([]);
   });
+
+  it('follows item visibility when a previously liked item returns to moderation', async () => {
+    const id = await seedItem();
+    const vote = await api(`/api/items/${id}/vote`, { method: 'POST' });
+    const headers = { cookie: cookieOf(vote) };
+    for (const status of ['pending', 'queued']) {
+      await env.DB.prepare('UPDATE items SET status = ? WHERE id = ?').bind(status, id).run();
+      const res = await api('/api/votes', { headers });
+      expect(await res.json()).toEqual({ votes: status === 'pending' ? [] : [{ id, count: 1 }] });
+    }
+  });
 });
 
 describe('POST /api/items/:id/comments', () => {

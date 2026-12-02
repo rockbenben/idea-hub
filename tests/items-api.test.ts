@@ -56,6 +56,14 @@ describe('GET /api/items', () => {
     expect(byQ.items.length).toBe(1);
   });
 
+  it('keeps the filtered total on pages past the last match', async () => {
+    await seedItem({ category: 'web' });
+    await seedItem({ category: 'desktop' });
+    await seedItem({ status: 'pending', category: 'web' });
+    const data = await (await api('/api/items?category=web&limit=1&page=2')).json();
+    expect(data).toEqual({ items: [], total: 1, page: 2, limit: 1 });
+  });
+
   it('searches q against product_name and product_name_en (delivered items)', async () => {
     await seedItem({
       request: 'Something else',
