@@ -8,6 +8,15 @@ describe('i18n dictionaries', () => {
     expect(en).toEqual(zh);
   });
 
+  it('includes footer links and sponsorship guidance in both languages', () => {
+    for (const lang of ['zh', 'en'] as const) {
+      expect(MESSAGES[lang]['sponsor.benefits_title']).toContain('100');
+      for (const key of ['footer.plan', 'footer.wechat', 'sponsor.no', 'sponsor.yes', 'sponsor.memo', 'sponsor.notice', 'sponsor.verify']) {
+        expect(MESSAGES[lang][key]).toBeTruthy();
+      }
+    }
+  });
+
   it('covers all 7 categories and the 5-status machine', () => {
     for (const k of ['web', 'extension', 'desktop', 'mobile', 'script_cli', 'game', 'other']) {
       expect(MESSAGES.zh[`cat.${k}`]).toBeTruthy();

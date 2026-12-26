@@ -1,185 +1,613 @@
 <!doctype html>
 <!--
-  Source for web/public/og-card.png (1200x630).
+  Source for web/public/og-card.png (1280x640).
 
-  Concept: 一张工单 — one work order, blown up.
-  This site replaced a spreadsheet with a ticket system: you file a request, it
-  is granted a serial number, queued, and shipped within 24 hours. So the card
-  is not a poster about the site, it is the artifact the site produces. Kraft
-  desk, a slip with a red header carrying its serial (the same device every
-  gallery card uses), the request written in the display face, and the
-  registration fields filled in below.
+  Concept: Request -> Shipped Product, in the redesigned 365 Idea Hub system.
+  Left: studio-paper editorial column with the 3-layer isometric blue mark,
+  direct Chinese promise, bilingual subtitle, and site address.
+  Right: sunlit blueprint stage showing Idea Hub's core mechanic — a ruled-paper
+  request ticket transforming in place into a delivered open-source product card
+  carrying the site's signature isometric cobalt </> stack.
 
-  Bilingual pairing is structural rather than decorative: on a real bilingual
-  form every field label is a zh/en pair, so 需求 REQUEST, 交付 DELIVERY,
-  产出 OUTPUT, 授权 LICENSE carry the two languages as the document's grammar.
-
-  Signature: the seal is stamped off-register across the section rule, in
-  multiply, so the printed rule shows through the ink. Everything else on the
-  card is dead straight. That is the only liberty taken.
-
-  Palette, type and devices are taken from web/src/styles.css.
-  Render: see scripts/render-brand.sh
+  Render:
+    node "<html-shot>/render.mjs" scripts/og-card.html web/public/og-card.png \
+      --base web/public --width 1280 --height 640 --github-card --offline
 -->
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=IBM+Plex+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<meta charset="utf-8" />
+<title>365 开源计划 · Idea Hub</title>
 <style>
-  :root {
-    --paper: #EDE4D3;
-    --ticket: #F7F1E5;
-    --ticket-shade: #E6DCC6;
-    --ink: #273249;
-    --ink-soft: #63645F;
-    --ink-faint: rgba(39, 50, 73, .18);
-    --seal: #C43A2A;
-    --display: 'ZCOOL QingKe HuangYou', 'Noto Sans SC', sans-serif;
-    --mono: 'IBM Plex Mono', monospace;
-    --sans: 'Noto Sans SC', sans-serif;
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('/fonts/ibmplexmono/-F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2') format('woff2');
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 1200px; height: 630px; }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 600;
+    font-display: block;
+    src: url('/fonts/ibmplexmono/-F6qfjptAgt5VM-kVkqdyU8n3vAOwlBFgg.woff2') format('woff2');
+  }
 
-  /* The desk: the site's own body surface */
-  .card {
-    position: absolute; top: 0; left: 0;
-    width: 1200px; height: 630px; overflow: hidden;
-    background: var(--paper);
-    background-image: radial-gradient(rgba(39, 50, 73, .05) 1px, transparent 1px);
-    background-size: 24px 24px;
+  :root {
+    --canvas: #f7f9fc;
+    --surface: #ffffff;
+    --stage: #ebf3ff;
+    --stage-border: #cde0fc;
+    --ink: #132342;
+    --ink-muted: #425573;
+    --ink-line: #dce3ee;
+    --cobalt: #235bef;
+    --cobalt-soft: #e6efff;
+    --cobalt-ink: #174dde;
+    --emerald-bg: #e4f8f0;
+    --emerald-ink: #087857;
+    --amber-bg: #fff4db;
+    --amber-ink: #8a5200;
+    --ruled-bg: #f5f8ff;
+    --font-sans: 'Noto Sans SC', system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html,
+  body {
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    background: var(--canvas);
     color: var(--ink);
-    font-family: var(--sans);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 
-  /* The slip */
-  .slip {
-    position: absolute; inset: 36px;
-    display: flex; flex-direction: column;
-    background: var(--ticket);
-    border: 1px solid var(--ink-faint); border-radius: 3px;
-    box-shadow: 0 2px 0 rgba(39, 50, 73, .10);
+  .card {
+    width: 1280px;
+    height: 640px;
+    padding: 48px 56px;
+    display: grid;
+    grid-template-columns: 560px 1fr;
+    gap: 44px;
+    background: var(--canvas);
+  }
+
+  /* Left editorial column */
+  .editorial {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 0 8px;
+    background: var(--canvas);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .brand-mark {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: block;
+  }
+
+  .brand-text {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-name {
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    line-height: 1;
+  }
+
+  .brand-plan {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--cobalt-ink);
+    background: var(--cobalt-soft);
+    padding: 6px 13px;
+    border-radius: 999px;
+    line-height: 1;
+  }
+
+  .copy {
+    margin: auto 0;
+    padding: 12px 0;
+  }
+
+  h1 {
+    font-size: 64px;
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .sub-zh {
+    margin-top: 24px;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.48;
+    color: var(--ink-muted);
+  }
+
+  .sub-en {
+    margin-top: 8px;
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--ink-muted);
+  }
+
+  .foot {
+    padding-top: 22px;
+    border-top: 1px solid var(--ink-line);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .domain {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+
+  .meta-row {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  /* Right architectural stage */
+  .stage {
+    position: relative;
+    border-radius: 24px;
+    background: var(--stage);
+    border: 1.5px solid var(--stage-border);
     overflow: hidden;
   }
 
-  /* Red header — issuing authority left, document number right, exactly as the
-     gallery cards carry NO.0xx / category */
-  .head {
-    display: flex; align-items: center; justify-content: space-between;
-    height: 62px; padding: 0 30px; flex: none;
-    background: var(--seal); color: var(--ticket);
-  }
-  .head-l { display: flex; align-items: baseline; gap: 14px; }
-  .head-cn { font-family: var(--display); font-size: 27px; letter-spacing: 2px; }
-  .head-en { font-family: var(--mono); font-weight: 600; font-size: 16px; letter-spacing: 2.6px; opacity: .88; }
-  .head-r { display: flex; align-items: center; gap: 12px; }
-  .head-no {
-    font-family: var(--mono); font-weight: 700; font-size: 19px; letter-spacing: 2px;
-    border: 2px solid var(--ticket); border-radius: 2px; padding: 2px 10px;
-  }
-  .head-tag { font-family: var(--mono); font-weight: 600; font-size: 16px; letter-spacing: 2.6px; opacity: .88; }
-
-  /* Body: request block pinned top, registration row pinned bottom */
-  .body {
-    flex: 1; padding: 38px 32px 30px;
-    display: flex; flex-direction: column; justify-content: space-between;
+  .blueprint-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
   }
 
-  .label { font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: 2.4px; color: var(--ink-soft); }
-
-  .req { max-width: 790px; }
-  .req-cn {
-    font-family: var(--display); font-size: 78px; line-height: 1.18;
-    letter-spacing: 1px; margin-top: 14px;
+  /* Card 1: Incoming Request (top-left of stage) */
+  .ticket-req {
+    position: absolute;
+    top: 22px;
+    left: 26px;
+    width: 416px;
+    background: var(--surface);
+    border: 1.5px solid #c9daf6;
+    border-radius: 16px;
+    padding: 15px 18px 16px;
+    box-shadow: 0 10px 24px rgba(19, 35, 66, 0.06);
   }
-  .req-en { font-size: 25px; color: var(--ink-soft); margin-top: 12px; letter-spacing: .2px; }
 
-  /* Section rule: full width, so the seal has something to cross */
-  .rule { height: 1px; background: var(--ink-faint); margin-bottom: 26px; }
-
-  /* Registration row — dashed dividers borrowed from the site's stat strip */
-  .fields { display: flex; width: 760px; }
-  .field { padding: 0 30px; border-left: 2px dashed var(--ink-faint); }
-  .field:first-child { padding-left: 0; border-left: none; }
-  .field-label { font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: 1.8px; color: var(--ink-soft); }
-  .field-cn { font-family: var(--display); font-size: 36px; line-height: 1.25; margin-top: 6px; }
-  .field-en { font-family: var(--mono); font-size: 12.5px; letter-spacing: 1.2px; color: var(--ink-soft); margin-top: 4px; }
-
-  /* Footer: the real status machine from worker/schema.sql */
-  .foot {
-    flex: none; display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 32px; border-top: 1px solid var(--ink-faint);
-    font-family: var(--mono); font-size: 13.5px; letter-spacing: 1.1px; color: var(--ink-soft);
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
-  .foot .arrow { color: var(--ink-faint); margin: 0 7px; }
-  .foot-url { font-weight: 600; color: var(--ink); }
 
-  /* Signature: stamped across the rule, off-register, ink over print */
-  .seal {
-    position: absolute; right: 70px; top: 296px;
-    width: 196px; height: 196px;
-    transform: rotate(-7deg);
-    mix-blend-mode: multiply;
+  .card-cat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .card-cat svg {
+    width: 16px;
+    height: 16px;
+    color: var(--cobalt);
+    flex: none;
+  }
+
+  .card-num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  .badge-queued {
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+  }
+
+  .badge-queued .badge-dot {
+    background: var(--amber-ink);
+  }
+
+  .badge-delivered {
+    background: var(--emerald-bg);
+    color: var(--emerald-ink);
+  }
+
+  .badge-delivered .badge-dot {
+    background: var(--emerald-ink);
+  }
+
+  .ruled-sheet {
+    position: relative;
+    margin-top: 11px;
+    padding: 10px 14px 12px;
+    border-radius: 10px;
+    background: var(--ruled-bg);
+    border: 1px solid #dbe6fa;
+  }
+
+  .ruled-title {
+    font-size: 17.5px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.42;
+  }
+
+  .ruled-note {
+    margin-top: 5px;
+    padding-top: 6px;
+    border-top: 1px solid #d5e2f8;
+    font-size: 13.5px;
+    color: var(--ink-muted);
+    line-height: 1.42;
+  }
+
+  /* Transition indicator cleanly centered in the open corridor between cards */
+  .flow-pill {
+    position: absolute;
+    top: 181px;
+    left: 286px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--cobalt);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(35, 91, 239, 0.25);
+  }
+
+  .flow-pill svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+
+  /* Card 2: Delivered Product (bottom-right of stage, clear vertical separation) */
+  .ticket-shipped {
+    position: absolute;
+    right: 26px;
+    bottom: 22px;
+    width: 468px;
+    background: var(--surface);
+    border: 1.5px solid #96b7fa;
+    border-radius: 18px;
+    padding: 16px 20px 16px;
+    box-shadow: 0 18px 42px rgba(19, 35, 66, 0.11);
+  }
+
+  .shipped-cover {
+    margin-top: 12px;
+    height: 162px;
+    border-radius: 12px;
+    background: #eaf3ff;
+    border: 1px solid #d2e3fc;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .shipped-cover svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .shipped-foot {
+    margin-top: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .shipped-title-group {
+    min-width: 0;
+  }
+
+  .shipped-name {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  .shipped-desc {
+    margin-top: 3px;
+    font-size: 13.5px;
+    color: var(--ink-muted);
+    line-height: 1.3;
+  }
+
+  .shipped-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+
+  .btn-demo {
+    background: var(--cobalt);
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 9px;
+    line-height: 1.2;
+  }
+
+  .btn-src {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 9px;
+    line-height: 1.2;
   }
 </style>
 </head>
 <body>
 <div class="card">
-  <div class="slip">
+  <!-- Left editorial side -->
+  <section class="editorial">
+    <header class="brand">
+      <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+        <path fill="#2246c5" d="m1 24 17 -9 17 9 -17 10Z"/>
+        <path fill="#4889ff" stroke="#ffffff" stroke-width="2" d="m1 18 17 -9 17 9 -17 10Z"/>
+        <path fill="#295fff" stroke="#ffffff" stroke-width="2" d="m1 11 17 -9 17 9 -17 10Z"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">Idea Hub</span>
+        <span class="brand-plan">365 开源计划</span>
+      </div>
+    </header>
 
-    <div class="head">
-      <div class="head-l">
-        <span class="head-cn">365 开源计划</span>
-        <span class="head-en">365 OPEN SOURCE</span>
-      </div>
-      <div class="head-r">
-        <span class="head-no">NO.028</span>
-        <span class="head-tag">IDEA HUB</span>
-      </div>
+    <div class="copy">
+      <h1>把你的需求<br>做成开源工具</h1>
+      <p class="sub-zh">提交需求，跟踪进度，免费使用已发布的工具。</p>
+      <p class="sub-en">Request a tool. Follow its progress. Get the code.</p>
     </div>
 
-    <div class="body">
-      <div class="req">
-        <div class="label">需求 REQUEST</div>
-        <div class="req-cn">你有什么想要的工具？</div>
-        <div class="req-en">What tool do you want? Tell me, and I'll build it.</div>
+    <footer class="foot">
+      <span class="domain">365.aishort.top</span>
+      <div class="meta-row">
+        <span>OPEN SOURCE</span>
+        <span>NO.028</span>
+        <span>MIT</span>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Right architectural stage -->
+  <section class="stage" aria-label="Request transforming into delivered open-source product">
+    <!-- Isometric blueprint grid & drafting connector -->
+    <svg class="blueprint-bg" viewBox="0 0 564 544" fill="none" aria-hidden="true">
+      <defs>
+        <pattern id="iso-grid" width="72" height="40" patternUnits="userSpaceOnUse">
+          <path d="M0 0 72 40M0 40 72 0" stroke="#c0d6fa" stroke-width="0.9"/>
+        </pattern>
+      </defs>
+      <rect width="564" height="544" fill="url(#iso-grid)"/>
+      <!-- Blueprint structural paths matching web/public/stack.svg -->
+      <g stroke="#7daaff" stroke-width="1.6">
+        <path d="M-12 292 L82 238 L164 282"/>
+        <path d="M416 96 L520 38 L580 72"/>
+        <path d="M36 486 L168 414 L256 462"/>
+      </g>
+      <!-- Direct vertical flow line from request card through development pill into delivered card -->
+      <g stroke="#3b75ff" stroke-width="2" stroke-dasharray="4 5">
+        <path d="M286 164 L286 232"/>
+      </g>
+      <g stroke="#7daaff" stroke-width="1.5" stroke-dasharray="5 6">
+        <path d="M44 196 L44 388 L82 388"/>
+      </g>
+      <!-- Drafting anchor nodes -->
+      <g fill="#3a75ff" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="520" cy="38" r="5.5"/>
+        <circle cx="44" cy="388" r="5.5"/>
+      </g>
+      <!-- Crisp plus drafting marks -->
+      <path stroke="#5188f9" stroke-width="2.2" stroke-linecap="round"
+            d="M484 128h12m-6-6v12 M44 268h12m-6-6v12 M46 468h12m-6-6v12"/>
+    </svg>
+
+    <!-- Card 1: Submitted request on ruled notebook lines -->
+    <article class="ticket-req">
+      <div class="card-head">
+        <div class="card-cat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z"/>
+          </svg>
+          <span>网页工具</span>
+          <span class="card-num">#028</span>
+        </div>
+        <span class="badge badge-queued">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>排队中</span>
+        </span>
+      </div>
+      <div class="ruled-sheet">
+        <p class="ruled-title">想要一个需求板 + 作品展示墙</p>
+        <p class="ruled-note">用户提想法，做完后原地变成开源项目展示页</p>
+      </div>
+    </article>
+
+    <!-- Transformation indicator cleanly placed in the gap -->
+    <div class="flow-pill">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 3v14m0 0-5-5m5 5 5-5"/>
+      </svg>
+      <span>开发中</span>
+    </div>
+
+    <!-- Card 2: Delivered open-source product card -->
+    <article class="ticket-shipped">
+      <div class="card-head">
+        <div class="card-cat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z"/>
+          </svg>
+          <span>网页工具</span>
+          <span class="card-num">#028</span>
+        </div>
+        <span class="badge badge-delivered">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>已交付</span>
+        </span>
       </div>
 
-      <div>
-        <div class="rule"></div>
-        <div class="fields">
-          <div class="field">
-            <div class="field-label">交付 DELIVERY</div>
-            <div class="field-cn">24 小时内</div>
-            <div class="field-en">WITHIN 24 HOURS</div>
-          </div>
-          <div class="field">
-            <div class="field-label">产出 OUTPUT</div>
-            <div class="field-cn">300+ / 年</div>
-            <div class="field-en">PROJECTS A YEAR</div>
-          </div>
-          <div class="field">
-            <div class="field-label">授权 LICENSE</div>
-            <div class="field-cn">全部开源</div>
-            <div class="field-en">OPEN SOURCE, MIT</div>
-          </div>
+      <!-- Cover frame housing the site's signature isometric cobalt </> stack -->
+      <div class="shipped-cover">
+        <svg viewBox="0 0 426 166" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="cover-grid" width="48" height="28" patternUnits="userSpaceOnUse">
+              <path d="M0 0 48 28M0 28 48 0" stroke="#c8dcfb" stroke-width="0.65"/>
+            </pattern>
+            <linearGradient id="stack-top" x2="0.8" y2="1">
+              <stop stop-color="#78baff"/>
+              <stop offset="0.58" stop-color="#3875ff"/>
+              <stop offset="1" stop-color="#2c45d6"/>
+            </linearGradient>
+            <linearGradient id="stack-edge" x2="1" y2="0">
+              <stop stop-color="#2252d6"/>
+              <stop offset="0.48" stop-color="#4e8aff"/>
+              <stop offset="0.54" stop-color="#244dd8"/>
+              <stop offset="1" stop-color="#1637ae"/>
+            </linearGradient>
+            <linearGradient id="stack-glass" x2="1" y2="0.2">
+              <stop stop-color="#a6caff"/>
+              <stop offset="0.47" stop-color="#effaff"/>
+              <stop offset="1" stop-color="#7ca9fc"/>
+            </linearGradient>
+            <path id="s-face" d="M-98 -6 -10 -54Q0 -59 10 -54L98 -6Q108 0 98 6L10 54Q0 59 -10 54L-98 6Q-108 0 -98 -6"/>
+            <path id="s-wall" d="M-103 0v14q0 3 5 6l88 48q10 5 20 0l88 -48q5 -3 5 -6V0"/>
+            <g id="s-plate" stroke="#699fff">
+              <use href="#s-wall" fill="url(#stack-glass)"/>
+              <use href="#s-face" fill="#eff7ff" fill-opacity="0.88"/>
+              <use href="#s-face" transform="scale(0.89)" fill="#bbd9ff" stroke="#ffffff"/>
+              <path stroke="#ffffff" stroke-width="3" d="M63 28l13 -7m5 -3 5 -3"/>
+            </g>
+            <g id="s-cube">
+              <path fill="#689fff" d="M-18 -10 0 0V21L-18 11Z"/>
+              <path fill="#2758d8" d="M18 -10 0 0V21L18 11Z"/>
+              <path fill="#aecfff" d="M-18 -10 0 -20 18 -10 0 0Z"/>
+            </g>
+          </defs>
+
+          <rect width="426" height="166" fill="url(#cover-grid)"/>
+          <g stroke="#8bb4ff" stroke-width="1.2">
+            <path d="M10 108 L94 60 L164 98"/>
+            <path d="M266 106 L352 58 L420 96"/>
+          </g>
+          <g stroke="#8bb4ff" stroke-width="1.2" stroke-dasharray="4 5">
+            <path d="M18 60 L106 110 L156 82"/>
+            <path d="M280 70 L360 24 L416 56"/>
+          </g>
+          <g fill="#5285ff" stroke="#ffffff" stroke-width="2">
+            <circle cx="94" cy="60" r="4"/>
+            <circle cx="352" cy="58" r="4"/>
+            <circle cx="106" cy="110" r="3.8"/>
+          </g>
+
+          <!-- Centered isometric stack with clean bottom clearance -->
+          <g transform="translate(213 44) scale(0.68)">
+            <use href="#s-face" y="109" fill="#6998ff" opacity="0.26"/>
+            <use href="#s-plate" y="82"/>
+            <use href="#s-plate" y="41"/>
+            <use href="#s-wall" fill="url(#stack-edge)"/>
+            <use href="#s-face" fill="url(#stack-top)" stroke="#a0ceff" stroke-width="1.6"/>
+            <path d="M-28 -11 -52 2 -28 15 M28 -15 52 -2 28 11 M12 -21 -12 21"
+                  stroke="#ffffff" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+
+          <!-- Floating cubes -->
+          <use href="#s-cube" transform="translate(90 90) scale(0.70)"/>
+          <use href="#s-cube" transform="translate(338 108) scale(0.88)"/>
+          <use href="#s-cube" transform="translate(310 26) scale(0.45)"/>
+          <use href="#s-cube" transform="translate(130 136) scale(0.40)"/>
+        </svg>
+      </div>
+
+      <div class="shipped-foot">
+        <div class="shipped-title-group">
+          <div class="shipped-name">365 Idea Hub</div>
+          <div class="shipped-desc">提交工具需求，查看开发进度</div>
+        </div>
+        <div class="shipped-actions">
+          <span class="btn-demo">在线体验</span>
+          <span class="btn-src">源码</span>
         </div>
       </div>
-    </div>
-
-    <div class="foot">
-      <div>
-        登记 FILED<span class="arrow">→</span>排队 QUEUED<span class="arrow">→</span>开发 BUILDING<span class="arrow">→</span>交付 SHIPPED
-      </div>
-      <div class="foot-url">365.aishort.top</div>
-    </div>
-
-  </div>
-
-  <img class="seal" src="../web/public/logo.png" alt="365">
+    </article>
+  </section>
 </div>
 </body>
 </html>

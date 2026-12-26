@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <defs>
+    <mask id="cut-mid">
+      <rect width="36" height="36" fill="white"/>
+      <path d="m1 18 17 -9 17 9 -17 10Z" fill="black" stroke="black" stroke-width="2.2"/>
+    </mask>
+    <mask id="cut-top">
+      <rect width="36" height="36" fill="white"/>
+      <path d="m1 11 17 -9 17 9 -17 10Z" fill="black" stroke="black" stroke-width="2.2"/>
+    </mask>
+  </defs>
+  <path fill="#2246c5" mask="url(#cut-mid)" d="m1 24 17 -9 17 9 -17 10Z"/>
+  <path fill="#4889ff" mask="url(#cut-top)" d="m1 18 17 -9 17 9 -17 10Z"/>
+  <path fill="#295fff" d="m1 11 17 -9 17 9 -17 10Z"/>
+</svg>

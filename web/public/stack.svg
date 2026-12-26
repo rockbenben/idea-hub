@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" fill="none">
+  <defs>
+    <pattern id="grid" width="72" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 0 72 40M0 40 72 0" stroke="#b6cef8" stroke-width=".7"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".55" stop-color="white"/>
+    </linearGradient>
+    <mask id="mask"><path fill="url(#fade)" d="M0 0H600V260H0z"/></mask>
+    <linearGradient id="top" x2=".8" y2="1">
+      <stop stop-color="#78baff"/><stop offset=".58" stop-color="#3875ff"/><stop offset="1" stop-color="#324ad9"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#2252d6"/><stop offset=".48" stop-color="#4e8aff"/><stop offset=".54" stop-color="#244dd8"/><stop offset="1" stop-color="#1637ae"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="1" y2=".2">
+      <stop stop-color="#a6caff"/><stop offset=".47" stop-color="#effaff"/><stop offset="1" stop-color="#7ca9fc"/>
+    </linearGradient>
+    <path id="face" d="M-98 -6 -10 -54Q0 -59 10 -54L98 -6Q108 0 98 6L10 54Q0 59 -10 54L-98 6Q-108 0 -98 -6"/>
+    <path id="wall" d="M-103 0v14q0 3 5 6l88 48q10 5 20 0l88 -48q5 -3 5 -6V0"/>
+    <g id="plate" stroke="#699fff">
+      <use href="#wall" fill="url(#glass)"/>
+      <use href="#face" fill="#eff7ff" fill-opacity=".85"/>
+      <use href="#face" transform="scale(.89)" fill="#bbd9ff" stroke="#fff"/>
+      <path stroke="white" stroke-width="3" d="M63 28l13 -7m5 -3 5 -3"/>
+    </g>
+    <g id="cube">
+      <path fill="#689fff" d="M-18 -10 0 0V21L-18 11Z"/>
+      <path fill="#2758d8" d="M18 -10 0 0V21L18 11Z"/>
+      <path fill="#aecfff" d="M-18 -10 0 -20 18 -10 0 0Z"/>
+    </g>
+  </defs>
+  <g mask="url(#mask)">
+    <path fill="url(#grid)" d="M0 0H600V260H0z"/>
+    <g stroke="#7daaff" stroke-width="1.5">
+      <path d="M24 132 136 70l97 54m154 10 132 -74 106 59M171 279l175 -97 142 79M89 203l95 -52 42 23M415 98l86 -48V0"/>
+      <path stroke-dasharray="4 5" d="M12 98 152 176l87 -48m141 54 146 -81 86 47M355 0 215 78"/>
+    </g>
+    <g fill="#5285ff" stroke="white" stroke-width="2">
+      <circle cx="136" cy="70" r="5"/><circle cx="184" cy="151" r="5"/>
+      <circle cx="519" cy="60" r="5"/><circle cx="152" cy="176" r="5"/>
+    </g>
+  </g>
+  <g transform="translate(326 80)">
+    <use href="#face" y="109" fill="#6998ff" opacity=".25"/>
+    <use href="#plate" y="82"/>
+    <use href="#plate" y="41"/>
+    <use href="#wall" fill="url(#edge)"/>
+    <use href="#face" fill="url(#top)" stroke="#a0ceff" stroke-width="1.5"/>
+    <path d="M-28 -11 -52 2 -28 15 M28 -15 52 -2 28 11M12 -21 -12 21" stroke="white" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <use href="#cube" x="163" y="111"/>
+  <use href="#cube" transform="translate(478 165) scale(1.33)"/>
+  <use href="#cube" transform="translate(444 34) scale(.56)"/>
+  <use href="#cube" transform="translate(208 212) scale(.53)"/>
+  <path stroke="#5188f9" stroke-width="2" d="M204 41h12m-6 -6v12M528 194h14m-7 -7v14M94 146h10m-5 -5v10"/>
+</svg>

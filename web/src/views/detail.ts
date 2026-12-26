@@ -3,8 +3,9 @@ import { t, getLang } from '../i18n';
 import { fetchItem, fetchMyVotes, postComment, vote, displayTitle, type Comment, type Item } from '../api';
 import { navigate } from '../router';
 import { registerView, setPageTitle, showToast } from '../main';
-import { linkParts, stampClass, statusStamp } from './gallery';
+import { linkParts, statusBadge } from './gallery';
 import { fmtDate, fmtDateTime } from '../time';
+import { attachFormValidation, fieldError } from '../form-validation';
 import './detail.css';
 
 function record(label: string, value: string | HTMLElement): HTMLElement {
@@ -16,7 +17,15 @@ function readerHeader(item: Item, title: string): HTMLElement {
   const tagline = getLang() === 'en' ? item.tagline_en || item.tagline : item.tagline || item.tagline_en;
   const links = linkParts(item.demo_url, item.github_url);
   const cover = delivered && item.cover_url
-    ? h('img', { class: 'reader-cover', src: item.cover_url, alt: t('detail.cover'), decoding: 'async' })
+    ? h('img', {
+        class: 'reader-cover',
+        src: item.cover_url,
+        alt: t('detail.cover'),
+        width: '1200',
+        height: '630',
+        fetchpriority: 'high',
+        decoding: 'async',
+      })
     : null;
   const lead = h(
     'div',
@@ -25,11 +34,11 @@ function readerHeader(item: Item, title: string): HTMLElement {
       'div',
       { class: 'reader-summary' },
       h('div', { class: 'reader-identity' },
-        h('span', { class: 'serial' }, item.number ? `NO.${item.number}` : `ID.${item.id}`),
+        h('span', { class: 'card-number' }, item.number ? `#${item.number}` : `ID.${item.id}`),
         h('span', null, t(`cat.${item.category}`)),
-        statusStamp(item.status),
+        statusBadge(item.status),
         item.rush_amount > 0 && !item.sponsor_name
-          ? h('span', { class: 'reader-sponsored' }, t('idea.paid_priority')) : null
+          ? h('span', { class: 'card-sponsor' }, t('idea.paid_priority')) : null
       ),
       h('h1', { class: 'reader-title' }, title),
       delivered && tagline ? h('p', { class: 'reader-tagline' }, tagline) : null,
@@ -45,7 +54,7 @@ function readerHeader(item: Item, title: string): HTMLElement {
 
   return h(
     'header',
-    { class: `reader-header ${stampClass(item.status)}` },
+    { class: 'reader-header' },
     lead,
     h(
       'dl',
@@ -106,7 +115,7 @@ function voteButton(item: Item, ownCount: number | undefined): HTMLElement {
           count.textContent = String(res.votes_count);
           button.setAttribute('aria-pressed', String(res.voted));
         } catch {
-          showToast(t('list.error'), true);
+          showToast(t('idea.vote_error'), true);
         } finally {
           button.removeAttribute('aria-disabled');
         }
@@ -131,6 +140,9 @@ function commentEl(comment: Comment): HTMLElement {
   );
 }
 
+// Keep unfinished comments in this tab, keyed by project across route and language changes.
+const drafts = new Map<number, { content: string; author: string }>();
+
 function discussion(item: Item, comments: Comment[], ownCount: number | undefined): HTMLElement {
   const count = h('span', { class: 'reader-count' }, String(comments.length));
   const empty = h('p', { class: 'reader-comment-empty' }, t('comment.empty'));
@@ -138,16 +150,39 @@ function discussion(item: Item, comments: Comment[], ownCount: number | undefine
   const status = h('p', { class: 'reader-form-status', role: 'status' });
   const submit = h('button', { class: 'btn', type: 'submit' }, t('comment.post'));
   const content = h('textarea', {
-    id: 'reader-comment-content', name: 'content', placeholder: t('comment.placeholder'), required: true, maxlength: 1000,
+    id: 'reader-comment-content',
+    name: 'content',
+    placeholder: t('comment.placeholder'),
+    required: true,
+    maxlength: 1000,
+    'data-error': 'reader-comment-content-error',
   }) as HTMLTextAreaElement;
+  const authorInput = h('input', {
+    id: 'reader-comment-name',
+    name: 'author_name',
+    maxlength: 50,
+    autocomplete: 'nickname',
+  }) as HTMLInputElement;
+  const draft = drafts.get(item.id);
+  if (draft) {
+    content.value = draft.content;
+    authorInput.value = draft.author;
+  }
   const form = h(
     'form',
     {
       class: 'reader-form',
+      oninput: () => {
+        if (content.value || authorInput.value) {
+          drafts.set(item.id, { content: content.value, author: authorInput.value });
+        } else {
+          drafts.delete(item.id);
+        }
+        status.textContent = '';
+      },
       onsubmit: async (event: Event) => {
         event.preventDefault();
         if (submit.hasAttribute('aria-disabled')) return;
-        const formData = new FormData(form);
         const message = content.value.trim();
         if (!message) {
           status.textContent = t('comment.required');
@@ -156,7 +191,9 @@ function discussion(item: Item, comments: Comment[], ownCount: number | undefine
         }
         status.textContent = '';
         submit.setAttribute('aria-disabled', 'true');
-        const author = String(formData.get('author_name') ?? '');
+        submit.textContent = t('comment.posting');
+        const author = authorInput.value;
+        const submittedDraft = drafts.get(item.id);
         try {
           const res = await postComment(item.id, { content: message, author_name: author || undefined });
           if (res.success && res.comment) {
@@ -164,34 +201,43 @@ function discussion(item: Item, comments: Comment[], ownCount: number | undefine
             list.hidden = false;
             list.appendChild(commentEl(res.comment));
             count.textContent = String(list.children.length);
-            if (content.value.trim() === message && new FormData(form).get('author_name') === author) form.reset();
+            if (drafts.get(item.id) === submittedDraft) {
+              drafts.delete(item.id);
+              form.reset();
+            }
             status.textContent = t('comment.posted');
           } else {
-            status.textContent = res.error === 'rate limited' ? t('comment.rate_limited') : t('form.error');
+            status.textContent = res.error === 'rate limited' ? t('comment.rate_limited') : t('comment.error');
           }
         } catch {
           status.textContent = t('form.network_error');
         } finally {
+          submit.textContent = t('comment.post');
           submit.removeAttribute('aria-disabled');
         }
       },
     },
-    h('div', { class: 'field' }, h('label', { for: content.id }, t('comment.content')), content),
+    h('div', { class: 'field' },
+      h('label', { for: content.id }, t('comment.content')),
+      content,
+      fieldError('reader-comment-content-error', t('comment.required'))
+    ),
     h('div', { class: 'reader-form-actions' },
       h('div', { class: 'field' },
         h('label', { for: 'reader-comment-name' }, t('comment.name')),
-        h('input', { id: 'reader-comment-name', name: 'author_name', maxlength: 50 })
+        authorInput
       ),
       submit
     ),
     status
   ) as HTMLFormElement;
+  attachFormValidation(form);
 
   return h(
     'section',
     { class: 'reader-section', 'aria-labelledby': 'reader-discussion' },
     h('div', { class: 'reader-discussion-head' },
-      h('h2', { id: 'reader-discussion' }, t('idea.comments'), ' ', count),
+      h('h2', { id: 'reader-discussion', tabindex: '-1' }, t('idea.comments'), ' ', count),
       voteButton(item, ownCount)
     ),
     form,
@@ -230,6 +276,10 @@ registerView('detail', (root, route) => {
         requestSection(item, title),
         feedback
       ));
+      if (feedback && location.hash === '#reader-discussion') {
+        feedback.querySelector('h2')?.focus({ preventScroll: true });
+        feedback.scrollIntoView();
+      }
     })
     .catch((err) => {
       if (!root.isConnected) return;
