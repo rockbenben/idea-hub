@@ -41,7 +41,8 @@ Without signing in, visitors can **vote** (cookie identity, sortable by "Most li
 | Path | What's there |
 | --- | --- |
 | `/` | The wall: stats bar, status/category filters, search, "Most liked" sort, with shareable filter URLs |
-| `/submit` | Submit for free or sponsor. Drafts are saved automatically. Add `?mode=support` to preselect Sponsor. |
+| `/submit` | Free request form with automatic draft saving |
+| `/sponsor` | WeChat sponsorship and benefits |
 | `/item/:id` | Detail page: cover and links, original request, rejection reason (if rejected), votes, and comments |
 | `/admin` | Admin console (`ADMIN_TOKEN` login): full-field editing, status changes, comment moderation, one-click cover fetching |
 

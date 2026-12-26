@@ -71,7 +71,7 @@ main { flex: 1; }
 .nav-links { flex: 1; gap: 32px; margin-left: 22px; }
 .nav-link, .lang-switch { color: var(--ink-soft); font: 500 0.875rem var(--font-sans); min-height: 40px; }
 .nav-brand:hover, .nav-link:hover { text-decoration: none; }
-.nav-gallery:is(.active,:hover), .lang-switch:hover { color: var(--blue); }
+.nav-sponsor:is(.active,:hover), .nav-gallery:is(.active,:hover), .lang-switch:hover { color: var(--blue); }
 .nav-submit {
   margin-left: auto; padding: 0 17px; color: white; background: var(--blue); border-radius: var(--radius);
   box-shadow: 0 3px 7px #2555d421;
@@ -200,9 +200,16 @@ main { flex: 1; }
   .categories .chip { font-size: 0.75rem; padding-inline: 6px; }
   .categories .chip-count { margin-left: 2px; }
 }
+@media (max-width: 370px) {
+  .nav { gap: 6px; padding-inline: 10px; }
+  .nav-submit { padding-inline: 7px; }
+  .nav-submit::before, .lang-switch::before { display: none; }
+}
 @media (max-width: 510px) {
-  .nav-gallery:not(:only-child) { display: none; }
-  .nav-gallery:only-child { margin-left: auto; }
+  .nav-gallery { display: none; }
+  .nav-links { justify-content: flex-end; }
+  .nav-sponsor { min-width: 44px; justify-content: center; }
+  .nav-submit { margin-left: 0; }
   .hero { background-size: 47% auto, cover; background-position: right -15px top 9px, center; padding: 16px; }
   .hero-title:lang(en) { font-size: clamp(1.25rem, 0.75rem + 2.5vw, 1.75rem); }
   .status-tabs .chip:lang(en) { font-size: clamp(0.75rem, 0.5rem + 1.2vw, 0.875rem); }
@@ -213,7 +220,7 @@ main { flex: 1; }
 .submit-error:empty { display: none; }
 
 /* Forms */
-.form-head, .form { max-width: 680px; margin: 24px auto; }
+.form-head, .form, .sponsor-panel { max-width: 680px; margin: 24px auto; }
 .sheet-title { font-size: clamp(1.625rem, 1.25rem + 1.5vw, 2rem); line-height: 1.3; text-wrap: balance; }
 .sheet-subtitle { margin-top: 10px; font-size: 1rem; }
 .sheet-subtitle-sm { margin-top: 4px; font-size: 0.875rem; color: var(--ink-soft); }
@@ -276,19 +283,8 @@ main { flex: 1; }
 .hp { position: absolute; left: -9999px; opacity: 0; height: 0; overflow: hidden; }
 
 /* Sponsorship */
-.sponsor-group { border: none; min-inline-size: 0; }
-.sponsor-group legend { margin-bottom: 8px; }
-.sponsor-choice { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.radio-row {
-  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 10px 6px; min-height: 44px;
-  border: 1px solid var(--ink-faint); border-radius: var(--radius);
-}
-.radio-row:has(:checked) { border-color: #84a7ff; background: #f1f6ff; color: #174bc3; }
-.radio-row input { width: 16px; height: 16px; flex-shrink: 0; }
 .sponsor-panel { font-size: 0.875rem; line-height: 1.75; }
 .sponsor-panel h2 { font-size: 1rem; margin-bottom: 8px; }
-.sponsor-panel > p:first-child { margin-bottom: 12px; }
-.sponsor-panel > p:last-child { margin-top: 12px; color: var(--ink-soft); }
 .benefit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 16px; list-style: none; }
 .benefit-grid li { display: flex; }
 .benefit-grid li::before {
@@ -313,9 +309,7 @@ main { flex: 1; }
   .ticket-form { margin-top: 16px; }
 }
 
-/* Inline checkbox + label pair (e.g. admin editor's 置顶 toggle) — mirrors .radio-row but on one
- * row, no wrap. Needs its own width/padding reset since the generic .admin-edit-row input rule
- * below stretches all inputs (including checkboxes) to width:100% with box padding. */
+/* Override the generic editor input sizing for inline checkboxes. */
 .check-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
 .check-row input { width: auto; flex-shrink: 0; }
 

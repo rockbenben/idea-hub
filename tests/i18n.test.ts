@@ -11,7 +11,7 @@ describe('i18n dictionaries', () => {
   it('includes footer links and sponsorship guidance in both languages', () => {
     for (const lang of ['zh', 'en'] as const) {
       expect(MESSAGES[lang]['sponsor.benefits_title']).toContain('100');
-      for (const key of ['footer.plan', 'footer.wechat', 'sponsor.no', 'sponsor.yes', 'sponsor.memo', 'sponsor.notice', 'sponsor.verify']) {
+      for (const key of ['footer.plan', 'footer.wechat', 'nav.sponsor', 'sponsor.title', 'sponsor.intro', 'sponsor.memo', 'sponsor.verify']) {
         expect(MESSAGES[lang][key]).toBeTruthy();
       }
     }

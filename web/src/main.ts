@@ -149,6 +149,7 @@ function header(active: Route['view']): HTMLElement {
         'div',
         { class: 'nav-links' },
         link('gallery', '/', t('nav.projects')),
+        link('sponsor', '/sponsor', t('nav.sponsor')),
         active === 'submit' ? null : link('submit', '/submit', t('nav.submit'))
       ),
       h(
@@ -187,6 +188,7 @@ function footer(): HTMLElement {
 // module despite the circular reference — and so a visitor only pays for the route they opened.
 const loaders: Record<Route['view'], () => Promise<unknown>> = {
   gallery: () => import('./views/gallery'),
+  sponsor: () => import('./views/sponsor'),
   submit: () => import('./views/submit'),
   detail: () => import('./views/detail'),
   admin: () => import('./views/admin'),
@@ -211,7 +213,13 @@ export function render(event?: Event) {
   if (event?.type === 'routechange') syncLang();
   document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : 'en';
   toastRegion.setAttribute('aria-label', t('nav.notifications'));
-  setPageTitle(r.view === 'submit' ? t('nav.submit') : r.view === 'admin' ? t('admin.title') : undefined);
+  const titles: Partial<Record<Route['view'], string>> = {
+    submit: 'form.sheet_title',
+    sponsor: 'nav.sponsor',
+    admin: 'admin.title',
+  };
+  const title = titles[r.view];
+  setPageTitle(title ? t(title) : undefined);
   app.replaceChildren(header(r.view));
   const root = h('main', { id: 'main-content', tabindex: '-1' });
   app.appendChild(root);

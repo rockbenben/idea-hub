@@ -1,10 +1,15 @@
 export type Route =
   | { view: 'submit' }
+  | { view: 'sponsor' }
   | { view: 'detail'; id: number }
   | { view: 'gallery' }
   | { view: 'admin' };
 
-export function route(path: string): Route {
+export function route(path: string, search = ''): Route {
+  // Older README links opened sponsorship inside the request form.
+  if (path === '/sponsor' || (path === '/submit' && new URLSearchParams(search).get('mode') === 'support')) {
+    return { view: 'sponsor' };
+  }
   if (path === '/submit') return { view: 'submit' };
   if (path === '/admin') return { view: 'admin' };
   // /idea/:id is the legacy path (pre-Task-24), kept working alongside /item/:id.
@@ -34,7 +39,7 @@ export function followRoute(event: MouseEvent, path: string, state?: unknown): v
 }
 
 export function currentRoute(): Route {
-  return route(window.location.pathname);
+  return route(window.location.pathname, window.location.search);
 }
 
 window.addEventListener('popstate', () => window.dispatchEvent(new Event('routechange')));

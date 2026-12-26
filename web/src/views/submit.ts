@@ -31,35 +31,6 @@ function clearDraft(): void {
   } catch {}
 }
 
-function qrCode(kind: 'pay' | 'contact') {
-  const label = t(`sponsor.${kind}`);
-  const file = kind === 'pay' ? 'wechat-pay' : 'wechat-qun';
-  const src = `https://img.newzone.top/qrcode/${file}.png?imageMogr2/format/webp`;
-  const image = h('img', {
-    alt: label,
-    width: '200',
-    height: '200',
-    decoding: 'async',
-    loading: 'lazy',
-    fetchpriority: 'low',
-  }) as HTMLImageElement;
-  const retry = h('button', {
-    type: 'button', class: 'btn-ghost', hidden: true,
-    onclick: () => {
-      retry.hidden = error.hidden = true;
-      image.hidden = false;
-      image.src = src;
-    },
-  }, t('list.retry'));
-  const error = h('p', { role: 'alert', hidden: true }, t('sponsor.code_error'));
-  image.onerror = () => {
-    image.hidden = true;
-    retry.hidden = error.hidden = false;
-  };
-  image.src = src;
-  return h('div', { class: 'payment-code' }, image, error, retry, h('div', null, label));
-}
-
 const submissionErrors: Record<string, string> = {
   'rate limited': 'form.rate_limited',
   'request required (1-100 chars)': 'form.invalid_title',
@@ -88,44 +59,6 @@ registerView('submit', (root) => {
     h('p', { class: 'sheet-subtitle-sm' }, t('pitch.line2'))
   );
 
-  const sponsorRadioNo = h('input', {
-    type: 'radio',
-    name: 'sponsor',
-    value: 'no',
-    checked: true,
-  }) as HTMLInputElement;
-  const sponsorRadioYes = h('input', {
-    type: 'radio',
-    name: 'sponsor',
-    value: 'yes',
-    'aria-controls': 'sponsor-panel',
-  }) as HTMLInputElement;
-
-  const sponsorChoice = h(
-    'fieldset',
-    { class: 'field sponsor-group' },
-    h('legend', null, t('sponsor.title')),
-    h('div', { class: 'sponsor-choice' },
-      h('label', { class: 'radio-row' }, sponsorRadioNo, h('span', null, t('sponsor.no'))),
-      h('label', { class: 'radio-row' }, sponsorRadioYes, h('span', null, t('sponsor.yes')))
-    )
-  );
-
-  const sponsorBlock = h(
-    'div',
-    { class: 'sponsor-panel', id: 'sponsor-panel' },
-    h('p', null, t('sponsor.intro')),
-    h('h2', null, t('sponsor.benefits_title')),
-    h('ul', { class: 'benefit-grid' },
-      ...['b1', 'b2', 'b3', 'b4'].map((key) => h('li', null, t(`sponsor.${key}`)))
-    ),
-    h('div', { class: 'qr-row' },
-      h('div', null, qrCode('pay'), h('p', null, t('sponsor.memo'))),
-      h('div', null, qrCode('contact'), h('p', null, t('sponsor.verify')))
-    ),
-    h('p', null, t('sponsor.notice'))
-  );
-
   const error = h('p', { class: 'submit-error', role: 'alert' });
   const form = h(
     'form',
@@ -141,7 +74,6 @@ registerView('submit', (root) => {
         btn.textContent = t('form.submitting');
         const entries = [...new FormData(f)];
         const data = Object.fromEntries(entries) as Record<string, string>;
-        delete data.sponsor;
         const submittedDraft = JSON.stringify(entries);
         for (const k of Object.keys(data)) if (!data[k]) delete data[k];
         try {
@@ -177,8 +109,6 @@ registerView('submit', (root) => {
         }
       },
     },
-    sponsorChoice,
-    sponsorBlock,
     h('p', { class: 'form-public' }, t('form.public')),
     field(
       t('form.title'),
@@ -204,7 +134,7 @@ registerView('submit', (root) => {
       field(t('form.name'), h('input', { name: 'submitter', maxlength: '50', autocomplete: 'nickname', placeholder: t('form.name_ph') })),
       field(t('form.contact'), h('input', { name: 'contact', maxlength: '100', placeholder: t('form.contact_ph') }))
     ),
-    field(t('form.extra'), h('textarea', { name: 'request_extra', maxlength: '2000' })),
+    field(t('form.extra'), h('textarea', { name: 'request_extra', maxlength: '2000', placeholder: t('form.extra_ph') })),
     // Honeypot — hidden from humans, bots fill it
     h('div', { class: 'hp', inert: true }, h('input', { name: 'website', tabindex: '-1', autocomplete: 'off' })),
     error,
@@ -216,23 +146,8 @@ registerView('submit', (root) => {
   for (const el of Array.from(form.elements)) {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) continue;
     if (!el.name || el.name === 'website' || draft[el.name] === undefined) continue;
-    if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) {
-      el.checked = el.value === draft[el.name];
-    } else {
-      el.value = draft[el.name];
-    }
+    el.value = draft[el.name];
   }
-  const url = new URL(location.href);
-  if (url.searchParams.get('mode') === 'support') sponsorRadioYes.checked = true;
-  const syncSponsorship = () => { sponsorBlock.hidden = !sponsorRadioYes.checked; };
-  sponsorChoice.addEventListener('change', () => {
-    syncSponsorship();
-    if (sponsorRadioNo.checked && url.searchParams.get('mode') === 'support') {
-      url.searchParams.delete('mode');
-      history.replaceState(history.state, '', url);
-    }
-  });
-  syncSponsorship();
   form.addEventListener('input', () => saveDraft(form));
   form.addEventListener('change', () => saveDraft(form));
   attachFormValidation(form);
